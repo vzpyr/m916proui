@@ -8,7 +8,6 @@ import { SensorUI } from "./ui-sensor.js";
 import { DongleUI } from "./ui-dongle.js";
 import { MacroUI } from "./ui-macros.js";
 import { ShortcutsUI } from "./ui-shortcuts.js";
-import { FirmwareUI } from "./ui-firmware.js";
 import { codeToPollingRate } from "./protocol.js";
 import { icon } from "./icons.js";
 
@@ -57,8 +56,6 @@ class App {
     this.importBtn = document.getElementById("importBtn");
     this.importFileInput = document.getElementById("importFileInput");
     this.themeToggleBtn = document.getElementById("themeToggleBtn");
-    this.themeIconSun = document.getElementById("themeIconSun");
-    this.themeIconMoon = document.getElementById("themeIconMoon");
 
     this.navTabs = document.querySelectorAll(".nav-tab");
     this.tabPanes = document.querySelectorAll(".tab-pane");
@@ -92,15 +89,6 @@ class App {
     document.documentElement.setAttribute("data-theme", theme);
     if (save) {
       localStorage.setItem("theme", theme);
-    }
-    if (this.themeIconSun && this.themeIconMoon) {
-      if (theme === "light") {
-        this.themeIconSun.style.display = "none";
-        this.themeIconMoon.style.display = "block";
-      } else {
-        this.themeIconSun.style.display = "block";
-        this.themeIconMoon.style.display = "none";
-      }
     }
   }
 
@@ -147,13 +135,6 @@ class App {
     this.macroUI = new MacroUI("macroPane", (msg, type) => {
       this.notify(msg, type);
     });
-    this.firmwareUI = new FirmwareUI(
-      "firmwarePane",
-      "firmwareModalBackdrop",
-      (msg, type) => {
-        this.notify(msg, type);
-      },
-    );
 
     this.mouseSvg.render();
     this.buttonsUI.renderList();
@@ -221,14 +202,12 @@ class App {
     });
 
     transport.onConnect(() => {
-      if (window.firmwareUpdateBusy) return;
       const info = transport.getDeviceInfo();
       if (!info || info.mode !== "Wired USB-C") {
         this.connectDevice(false);
       }
     });
     transport.onDisconnect(() => {
-      if (window.firmwareUpdateBusy) return;
       this.onDisconnected();
     });
     transport.onStatusChange((event) => this.handleUnsolicitedStatus(event));
@@ -399,7 +378,7 @@ class App {
       prev.percent !== battery.percent ||
       prev.mv !== battery.mv ||
       prev.isCharging !== battery.isCharging;
-    if (changed) stateManager.updateState({ battery });
+    if (changed) stateManager.updateState({ battery }, { source: "input" });
   }
 
   onConnected() {

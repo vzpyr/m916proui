@@ -56,31 +56,24 @@ export const DEVICE_MODELS = {
 export const REPORT_ID = 0x08;
 export const USAGE_PAGE_FILTER = 0xff04;
 
-export const UsbCommandID = {
-  EncryptionData: 0x01,
-  PCDriverStatus: 0x02,
-  DeviceOnLine: 0x03,
-  BatteryLevel: 0x04,
-  DongleEnterPair: 0x05,
-  GetPairState: 0x06,
-  WriteFlashData: 0x07,
-  ReadFlashData: 0x08,
-  ClearSetting: 0x09,
-  StatusChanged: 0x0a,
-  SetDeviceVidPid: 0x0b,
-  SetDeviceDescriptorString: 0x0c,
-  EnterUsbUpdateMode: 0x0d,
-  GetCurrentConfig: 0x0e,
-  SetCurrentConfig: 0x0f,
-  ReadCIDMID: 0x10,
-  EnterMTKMode: 0x11,
-  ReadVersionID: 0x12,
-  Set4KDongleRGB: 0x14,
-  Get4KDongleRGBValue: 0x15,
-  SetLongRangeMode: 0x16,
-  GetLongRangeMode: 0x17,
-  WriteKBCIdMID: 0xf0,
-  ReadKBCIdMID: 0xf1,
+export const UsbCommand = {
+  HEARTBEAT: 0x02,
+  PING: 0x03,
+  BATTERY: 0x04,
+  PAIR: 0x05,
+  PAIR_STATUS: 0x06,
+  WRITE_FLASH: 0x07,
+  READ_FLASH: 0x08,
+  FACTORY_RESET: 0x09,
+  STATUS_EVENT: 0x0a,
+  RELOAD_SENSOR: 0x0f,
+  READ_CHIP_ID: 0x10,
+  CALIBRATE_SENSOR: 0x11,
+  READ_VERSION: 0x12,
+  SET_DONGLE_LED: 0x14,
+  GET_DONGLE_LED: 0x15,
+  SET_RF_BOOST: 0x16,
+  GET_RF_BOOST: 0x17,
 };
 
 export const FlashAddr = {
@@ -402,27 +395,6 @@ export const PHYSICAL_BUTTON_DEFAULTS = [
   },
 ];
 
-export const BATTERY_CURVE_MV = [
-  3050, 3420, 3480, 3540, 3600, 3660, 3720, 3760, 3800, 3840, 3880, 3920, 3940,
-  3960, 3980, 4000, 4020, 4040, 4060, 4080, 4110,
-];
-
-export function calculateBatteryPercent(mv) {
-  if (!mv || mv <= BATTERY_CURVE_MV[0]) return 0;
-  if (mv >= BATTERY_CURVE_MV[BATTERY_CURVE_MV.length - 1]) return 100;
-
-  for (let i = 0; i < BATTERY_CURVE_MV.length - 1; i++) {
-    const lowMv = BATTERY_CURVE_MV[i];
-    const highMv = BATTERY_CURVE_MV[i + 1];
-    if (mv >= lowMv && mv <= highMv) {
-      const stepFraction = (mv - lowMv) / (highMv - lowMv);
-      const lowPct = i * 5;
-      return Math.round(lowPct + stepFraction * 5);
-    }
-  }
-  return 100;
-}
-
 export const MIN_DPI = 50;
 export const MAX_DPI = 26000;
 export const DPI_STEP = 50;
@@ -471,7 +443,7 @@ export function build4ByteRecord(b0, b1, b2) {
   return [byte0, byte1, byte2, checksum];
 }
 
-export function calculateHostChecksum(data16) {
+function calculateHostChecksum(data16) {
   let sum = REPORT_ID;
   for (let i = 0; i < 15; i++) {
     sum += data16[i] || 0;

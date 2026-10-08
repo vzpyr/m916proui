@@ -12,7 +12,8 @@ export class DpiUI {
   }
 
   init() {
-    stateManager.subscribe(() => {
+    stateManager.subscribe((_state, _hasChanges, meta) => {
+      if (meta?.source === "input") return;
       this.render();
     });
     this.render();
@@ -158,16 +159,22 @@ export class DpiUI {
           Math.min(20, parseInt(debounceNum.value, 10) || 0),
         );
         debounceRange.value = val;
-        stateManager.updateState((draft) => {
-          draft.perf.keyDebounce = val;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.perf.keyDebounce = val;
+          },
+          { source: "input" },
+        );
       });
       debounceRange.addEventListener("input", () => {
         const val = parseInt(debounceRange.value, 10);
         debounceNum.value = val;
-        stateManager.updateState((draft) => {
-          draft.perf.keyDebounce = val;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.perf.keyDebounce = val;
+          },
+          { source: "input" },
+        );
       });
     }
 
@@ -228,7 +235,7 @@ export class DpiUI {
     });
 
     this.container.querySelectorAll(".dpi-range-input").forEach((range) => {
-      range.addEventListener("input", (e) => {
+      range.addEventListener("input", () => {
         const stage = parseInt(range.getAttribute("data-stage"), 10);
         const val = parseInt(range.value, 10);
         const numInput = this.container.querySelector(
@@ -236,9 +243,12 @@ export class DpiUI {
         );
         if (numInput) numInput.value = val;
 
-        stateManager.updateState((draft) => {
-          draft.dpiStages[stage] = val;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.dpiStages[stage] = val;
+          },
+          { source: "input" },
+        );
 
         if (stage === stateManager.current.currentDPIIndex) {
           clearTimeout(this.liveDpiTimer);
@@ -266,9 +276,12 @@ export class DpiUI {
           `.dpi-range-input[data-stage="${stage}"]`,
         );
         if (range) range.value = val;
-        stateManager.updateState((draft) => {
-          draft.dpiStages[stage] = val;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.dpiStages[stage] = val;
+          },
+          { source: "input" },
+        );
 
         if (stage === stateManager.current.currentDPIIndex) {
           MouseApi.liveUpdateDpi(
@@ -288,9 +301,12 @@ export class DpiUI {
           const rgb = hexToRgb(colorInput.value);
           if (rgb) {
             colorInput.parentElement.style.backgroundColor = colorInput.value;
-            stateManager.updateState((draft) => {
-              draft.dpiColors[stage] = rgb;
-            });
+            stateManager.updateState(
+              (draft) => {
+                draft.dpiColors[stage] = rgb;
+              },
+              { source: "input" },
+            );
           }
         });
       });

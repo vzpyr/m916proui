@@ -75,10 +75,14 @@ export class ButtonMappingUI {
     }).join("");
 
     this.listContainer.querySelectorAll(".button-item-card").forEach((card) => {
-      card.addEventListener("click", (e) => {
+      card.addEventListener("click", () => {
         const index = parseInt(card.getAttribute("data-index"), 10);
         stateManager.activeButtonIndex = index;
-        this.renderList();
+        this.listContainer
+          .querySelectorAll(".button-item-card")
+          .forEach((c, idx) => {
+            c.classList.toggle("active", idx === index);
+          });
         if (typeof this.onBindChange === "function") {
           this.onBindChange(index);
         }
@@ -207,45 +211,31 @@ export class ButtonMappingUI {
   selectCategory(cls) {
     this.selectedClass = cls;
 
-    switch (cls) {
-      case KEY_CLASSES.KC_MouseKey:
-        this.param1 = 1;
-        this.param2 = 0;
-        break;
-      case KEY_CLASSES.KC_ChangeDPIKey:
-        this.param1 = 1;
-        this.param2 = 0;
-        break;
-      case KEY_CLASSES.KC_MouseFireKey:
-        this.param1 = 20;
-        this.param2 = 3;
-        break;
-      case KEY_CLASSES.KC_ShortcutKey:
-        this.param1 = 0x00e9;
-        this.param2 = 0;
-        break;
-      case KEY_CLASSES.KC_MacroKey:
-        this.param1 = 0;
-        this.param2 = 0;
-        break;
-      case KEY_CLASSES.KC_DPILockKey:
-        this.param1 = 7;
-        this.param2 = 0;
-        break;
-      case KEY_CLASSES.KC_MouseACPANKey:
-        this.param1 = 1;
-        this.param2 = 0;
-        break;
-      case KEY_CLASSES.KC_ScrollUpDownKey:
-        this.param1 = 1;
-        this.param2 = 0;
-        break;
-      default:
-        this.param1 = 0;
-        this.param2 = 0;
-    }
+    const defaults = {
+      [KEY_CLASSES.KC_MouseKey]: [1, 0],
+      [KEY_CLASSES.KC_ChangeDPIKey]: [1, 0],
+      [KEY_CLASSES.KC_MouseFireKey]: [20, 3],
+      [KEY_CLASSES.KC_ShortcutKey]: [0x00e9, 0],
+      [KEY_CLASSES.KC_MacroKey]: [0, 0],
+      [KEY_CLASSES.KC_DPILockKey]: [7, 0],
+      [KEY_CLASSES.KC_MouseACPANKey]: [1, 0],
+      [KEY_CLASSES.KC_ScrollUpDownKey]: [1, 0],
+    };
 
-    this.renderCategories();
+    const def = defaults[cls] || [0, 0];
+    this.param1 = def[0];
+    this.param2 = def[1];
+
+    if (this.categoriesContainer) {
+      this.categoriesContainer
+        .querySelectorAll(".bind-category-btn")
+        .forEach((btn) => {
+          btn.classList.toggle(
+            "active",
+            parseInt(btn.getAttribute("data-class"), 10) === cls,
+          );
+        });
+    }
     this.renderOptionsPane();
   }
 

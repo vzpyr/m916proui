@@ -13,7 +13,8 @@ export class SensorUI {
   }
 
   init() {
-    stateManager.subscribe(() => {
+    stateManager.subscribe((_state, _hasChanges, meta) => {
+      if (meta?.source === "input") return;
       this.render();
     });
     this.render();
@@ -189,18 +190,24 @@ export class SensorUI {
     const motionSync = this.container.querySelector("#motionSyncSwitch");
     if (motionSync) {
       motionSync.addEventListener("change", () => {
-        stateManager.updateState((draft) => {
-          draft.perf.motionSync = motionSync.checked;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.perf.motionSync = motionSync.checked;
+          },
+          { source: "input" },
+        );
       });
     }
 
     const rippleControl = this.container.querySelector("#rippleControlSwitch");
     if (rippleControl) {
       rippleControl.addEventListener("change", () => {
-        stateManager.updateState((draft) => {
-          draft.perf.rippleControl = rippleControl.checked;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.perf.rippleControl = rippleControl.checked;
+          },
+          { source: "input" },
+        );
       });
     }
 
@@ -209,27 +216,41 @@ export class SensorUI {
     );
     if (linearCorrection) {
       linearCorrection.addEventListener("change", () => {
-        stateManager.updateState((draft) => {
-          draft.perf.linearCorrection = linearCorrection.checked;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.perf.linearCorrection = linearCorrection.checked;
+          },
+          { source: "input" },
+        );
       });
     }
 
     const powerSaving = this.container.querySelector("#powerSavingSwitch");
     if (powerSaving) {
       powerSaving.addEventListener("change", () => {
-        stateManager.updateState((draft) => {
-          draft.perf.powerSaving = powerSaving.checked;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.perf.powerSaving = powerSaving.checked;
+          },
+          { source: "input" },
+        );
       });
     }
 
     const sleepEnable = this.container.querySelector("#sleepEnableSwitch");
     if (sleepEnable) {
       sleepEnable.addEventListener("change", () => {
-        stateManager.updateState((draft) => {
-          draft.perf.customSleepEnable = sleepEnable.checked;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.perf.customSleepEnable = sleepEnable.checked;
+          },
+          { source: "input" },
+        );
+        const wrap = this.container.querySelector("#sleepTimeWrap");
+        if (wrap) {
+          wrap.style.opacity = sleepEnable.checked ? "" : "0.4";
+          wrap.style.pointerEvents = sleepEnable.checked ? "" : "none";
+        }
       });
     }
 
@@ -242,23 +263,32 @@ export class SensorUI {
           Math.min(254, parseInt(sleepNum.value, 10) || 2),
         );
         sleepRange.value = val;
-        stateManager.updateState((draft) => {
-          draft.perf.sensorSleepTime = val;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.perf.sensorSleepTime = val;
+          },
+          { source: "input" },
+        );
       });
       sleepRange.addEventListener("input", () => {
         const val = parseInt(sleepRange.value, 10);
         sleepNum.value = val;
-        stateManager.updateState((draft) => {
-          draft.perf.sensorSleepTime = val;
-        });
+        stateManager.updateState(
+          (draft) => {
+            draft.perf.sensorSleepTime = val;
+          },
+          { source: "input" },
+        );
       });
     }
 
     const longRange = this.container.querySelector("#longRangeSwitch");
     if (longRange) {
       longRange.addEventListener("change", () => {
-        stateManager.updateState({ longRangeMode: longRange.checked });
+        stateManager.updateState(
+          { longRangeMode: longRange.checked },
+          { source: "input" },
+        );
       });
     }
 

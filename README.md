@@ -1,6 +1,6 @@
 # M916 Pro UI
 
-WebHID control center for the Redragon M916 Pro gaming mouse (1K and 4K)
+Control center for the Redragon M916 Pro (1K+4K)
 
 <p align="center">
   <img src="screenshots/screenshot1.png" width="49%">
@@ -9,24 +9,21 @@ WebHID control center for the Redragon M916 Pro gaming mouse (1K and 4K)
 
 ## Features
 
-- **Button mapping:** Rebind any of the six hardware buttons to mouse actions, DPI switching, rapid fire, multimedia keys, shortcuts or macros
-- **DPI & polling:** 1-8 DPI stages (50-26,000 DPI) with per-stage colors, live stage switching, polling rate from 125 Hz to 4 kHz
-- **Sensor tuning:** Motion sync, ripple control, angle snapping, PAW3395 surface calibration (MTK)
-- **Power & RF:** Long-range mode, power saving, sleep timers
-- **Macros & shortcuts:** Key-combo and multi-step macro recording stored on on-board flash
-- **Profiles:** 4 on-device profiles, `.json` export/import, factory reset
-- **Firmware:** USB DFU updates for mouse and receiver with header validation and a dry-run trace
-- **Zero install:** Static HTML/JS/CSS, no build step
+- WebHID-based (Chromium-based browsers on Desktop only)
+- Hardware button rebinding to all kinds of actions
+- DPI stage management (50-26,000 DPI) with colors and polling rate
+- Shortcut and combo management
+- Motion sync, ripple control, angle snapping, and surface calibration configuration
+- Long-range mode, power saving, and sleep timer configuration
+- Ability to switch profiles with JSON presets for quick importing/exporting, and factory reset
 
 ## Web
-
-Use directly in any Chromium-based browser (Chrome, Edge, Brave):
 
 [vzpyr.github.io/m916proui](https://vzpyr.github.io/m916proui)
 
 ## Permissions
 
-Allow the WebHID device prompt when clicking Connect. On Linux, create a udev rule so the browser can open the HID interface (WebHID uses hidraw), then replug the device:
+You need a chromium-based browser on Desktop. Choose your mouse when prompted. On Linux, you might need udev rules so the browser can interact with the device. Run this command and possibly reconnect the device:
 
 ```bash
 sudo tee /etc/udev/rules.d/99-m916-pro.rules <<'EOF'
@@ -35,10 +32,6 @@ EOF
 sudo udevadm control --reload-rules
 ```
 
-## References
-
-- [SPEC.md](SPEC.md) - wire protocol and on-board flash layout, reverse-engineered from the official Windows driver
-
 ## License
 
-MIT
+[MIT](LICENSE)

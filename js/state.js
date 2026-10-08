@@ -8,6 +8,10 @@ import {
 } from "./protocol.js";
 import { icon } from "./icons.js";
 
+function toBool(value) {
+  return value === true || value === 1 || value === "true" || value === "1";
+}
+
 export function createDefaultState() {
   return {
     reportRate: 1000,
@@ -61,41 +65,82 @@ export function createDefaultState() {
   };
 }
 
+export function normalizeProfile(s) {
+  if (!s) return {};
+  const maxDpi = Number(s.maxDPI) || 5;
+  const p = s.perf || {};
+  const dongle = s.dongleRgb || { mode: 2, colors: [] };
+
+  return {
+    reportRate: Number(s.reportRate) || 1000,
+    maxDPI: maxDpi,
+    currentDPIIndex: Number(s.currentDPIIndex) || 0,
+    silenceHeight: Number(s.silenceHeight) || 0,
+    dpiStages: (s.dpiStages || [])
+      .slice(0, maxDpi)
+      .map((d) => Number(d) || 800),
+    dpiColors: (s.dpiColors || []).slice(0, maxDpi).map((c) => ({
+      r: Number(c.r) || 0,
+      g: Number(c.g) || 0,
+      b: Number(c.b) || 0,
+    })),
+    perf: {
+      keyDebounce: Number(p.keyDebounce) || 0,
+      motionSync: toBool(p.motionSync),
+      linearCorrection: toBool(p.linearCorrection),
+      rippleControl: toBool(p.rippleControl),
+      powerSaving: toBool(p.powerSaving),
+      sensorSleepTime: Math.max(
+        1,
+        Math.min(254, Number(p.sensorSleepTime) || 2),
+      ),
+      customSleepEnable: p.customSleepEnable !== false,
+    },
+    keyBindings: (s.keyBindings || []).slice(0, 6).map((b, idx) => ({
+      index: idx,
+      class: Number(b.class) || 0,
+      param1: Number(b.param1) || 0,
+      param2: Number(b.param2) || 0,
+    })),
+    longRangeMode: toBool(s.longRangeMode),
+    dongleRgb: {
+      mode: Number(dongle.mode) || 2,
+      colors: (dongle.colors || []).map((c) => ({
+        r: Number(c.r) || 0,
+        g: Number(c.g) || 0,
+        b: Number(c.b) || 0,
+      })),
+    },
+    macros: (s.macros || []).map((m) => ({
+      name: String(m.name || "").slice(0, 30),
+      steps: (m.steps || []).map((step) => ({
+        type: String(step.type || "key"),
+        keyState: Number(step.keyState) || 0,
+        value: String(step.value || ""),
+        hidCode: Number(step.hidCode) || 0,
+        delay: Number(step.delay) || 20,
+      })),
+    })),
+    shortcuts: (s.shortcuts || []).map((sc) => ({
+      keys: (sc.keys || []).map((key) => ({
+        type: String(key.type || "key"),
+        keyState: Number(key.keyState) || 0,
+        hidCode: Number(key.hidCode) || 0,
+        delay: Number(key.delay) || 20,
+      })),
+    })),
+  };
+}
+
 class StateManager {
   constructor() {
     this.current = createDefaultState();
-    this.initialCommitted = JSON.parse(JSON.stringify(this.current));
+    this.initialCommitted = structuredClone(this.current);
     this.hasChanges = false;
     this.listeners = new Set();
     this.activeTab = "buttons";
     this.activeButtonIndex = 0;
     this.mouseView = "top";
-    this.profiles = [null, null, null, null];
-    this.loadSavedProfiles();
-  }
-
-  loadSavedProfiles() {
-    try {
-      const saved = localStorage.getItem("m916_profiles");
-      if (saved) {
-        this.profiles = JSON.parse(saved);
-      }
-    } catch (_) {}
-  }
-
-  saveProfiles() {
-    try {
-      localStorage.setItem("m916_profiles", JSON.stringify(this.profiles));
-    } catch (_) {}
-  }
-
-  getProfile(index) {
-    return this.profiles[index] || null;
-  }
-
-  setProfile(index, data) {
-    this.profiles[index] = JSON.parse(JSON.stringify(data));
-    this.saveProfiles();
   }
 
   subscribe(listener) {
@@ -103,29 +148,29 @@ class StateManager {
     return () => this.listeners.delete(listener);
   }
 
-  notify() {
+  notify(meta = {}) {
     this.checkDirty();
     this.listeners.forEach((cb) => {
       try {
-        cb(this.current, this.hasChanges);
+        cb(this.current, this.hasChanges, meta);
       } catch (e) {
         console.error(e);
       }
     });
   }
 
-  updateState(partial) {
+  updateState(partial, meta = {}) {
     if (typeof partial === "function") {
       partial(this.current);
     } else {
       Object.assign(this.current, partial);
     }
-    this.notify();
+    this.notify(meta);
   }
 
   setCommittedState(newState) {
-    this.current = JSON.parse(JSON.stringify(newState));
-    this.initialCommitted = JSON.parse(JSON.stringify(newState));
+    this.current = structuredClone(newState);
+    this.initialCommitted = structuredClone(newState);
     this.hasChanges = false;
     this.notify();
   }
@@ -137,83 +182,7 @@ class StateManager {
   }
 
   sanitizeForCompare(s) {
-    if (!s) return {};
-    const maxDpi = Number(s.maxDPI) || 5;
-
-    const stages = (s.dpiStages || [])
-      .slice(0, maxDpi)
-      .map((d) => Number(d) || 800);
-    const colors = (s.dpiColors || []).slice(0, maxDpi).map((c) => ({
-      r: Number(c.r) || 0,
-      g: Number(c.g) || 0,
-      b: Number(c.b) || 0,
-    }));
-
-    const p = s.perf || {};
-    const perfNorm = {
-      keyDebounce: Number(p.keyDebounce) || 0,
-      motionSync: toBool(p.motionSync),
-      linearCorrection: toBool(p.linearCorrection),
-      rippleControl: toBool(p.rippleControl),
-      powerSaving: toBool(p.powerSaving),
-      sensorSleepTime: Math.max(
-        1,
-        Math.min(254, Number(p.sensorSleepTime) || 2),
-      ),
-      customSleepEnable: p.customSleepEnable !== false,
-    };
-
-    const binds = (s.keyBindings || []).slice(0, 6).map((b, idx) => ({
-      index: idx,
-      class: Number(b.class) || 0,
-      param1: Number(b.param1) || 0,
-      param2: Number(b.param2) || 0,
-    }));
-
-    const dongle = s.dongleRgb || { mode: 2, colors: [] };
-    const dongleNorm = {
-      mode: Number(dongle.mode) || 2,
-      colors: (dongle.colors || []).map((c) => ({
-        r: Number(c.r) || 0,
-        g: Number(c.g) || 0,
-        b: Number(c.b) || 0,
-      })),
-    };
-
-    const shortcutsNorm = (s.shortcuts || []).map((sc) => ({
-      keys: (sc.keys || []).map((key) => ({
-        type: String(key.type || "key"),
-        keyState: Number(key.keyState) || 0,
-        hidCode: Number(key.hidCode) || 0,
-        delay: Number(key.delay) || 20,
-      })),
-    }));
-
-    const macrosNorm = (s.macros || []).map((m) => ({
-      name: String(m.name || "").slice(0, 30),
-      steps: (m.steps || []).map((step) => ({
-        type: String(step.type || "key"),
-        keyState: Number(step.keyState) || 0,
-        value: String(step.value || ""),
-        hidCode: Number(step.hidCode) || 0,
-        delay: Number(step.delay) || 20,
-      })),
-    }));
-
-    return {
-      reportRate: Number(s.reportRate) || 1000,
-      maxDPI: maxDpi,
-      currentDPIIndex: Number(s.currentDPIIndex) || 0,
-      silenceHeight: Number(s.silenceHeight) || 0,
-      dpiStages: stages,
-      dpiColors: colors,
-      perf: perfNorm,
-      keyBindings: binds,
-      longRangeMode: toBool(s.longRangeMode),
-      dongleRgb: dongleNorm,
-      macros: macrosNorm,
-      shortcuts: shortcutsNorm,
-    };
+    return normalizeProfile(s);
   }
 
   exportProfileJSON() {
@@ -221,7 +190,7 @@ class StateManager {
       {
         appName: "M916 Pro UI",
         exportedAt: new Date().toISOString(),
-        profile: this.sanitizeForCompare(this.current),
+        profile: normalizeProfile(this.current),
       },
       null,
       2,
@@ -251,6 +220,13 @@ class StateManager {
       shortcuts: p.shortcuts || [],
     });
   }
+}
+
+function macroLoopLabel(p2) {
+  if (p2 === 0) return "Once";
+  if (p2 === 254) return "While Held";
+  if (p2 === 255) return "Until Key Pressed";
+  return `${p2}x`;
 }
 
 export function formatBindingSummary(bind) {
@@ -294,17 +270,6 @@ export function formatBindingSummary(bind) {
     default:
       return KEY_CLASS_NAMES[kClass] || "Unknown Action";
   }
-}
-
-function toBool(value) {
-  return value === true || value === 1 || value === "true" || value === "1";
-}
-
-function macroLoopLabel(p2) {
-  if (p2 === 0) return "Once";
-  if (p2 === 254) return "While Held";
-  if (p2 === 255) return "Until Key Pressed";
-  return `${p2}x`;
 }
 
 export const stateManager = new StateManager();

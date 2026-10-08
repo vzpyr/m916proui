@@ -3,7 +3,7 @@ import {
   DEVICE_MODELS,
   REPORT_ID,
   USAGE_PAGE_FILTER,
-  UsbCommandID,
+  UsbCommand,
   buildHostPacket,
 } from "./protocol.js";
 
@@ -15,6 +15,7 @@ class Transport {
     this.connectHandlers = new Set();
     this.statusChangeHandlers = new Set();
     this.pendingInputReports = [];
+    this.waiters = [];
     this.heartbeatTimer = null;
     this.isListening = false;
 
@@ -152,7 +153,7 @@ class Transport {
 
       const buf = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
 
-      if (buf.length >= 6 && buf[0] === UsbCommandID.StatusChanged) {
+      if (buf.length >= 6 && buf[0] === UsbCommand.STATUS_EVENT) {
         const flag = buf[5];
         const eventInfo = {
           dpiChanged: !!(flag & 0x01),
@@ -167,6 +168,15 @@ class Transport {
           } catch (_) {}
         });
         return;
+      }
+
+      for (let i = 0; i < this.waiters.length; i++) {
+        const w = this.waiters[i];
+        if (w.match(reportId, buf)) {
+          this.waiters.splice(i, 1);
+          w.resolve(buf);
+          return;
+        }
       }
 
       this.pendingInputReports.push({
@@ -186,7 +196,7 @@ class Transport {
     this.heartbeatTimer = setInterval(async () => {
       if (this.isConnected()) {
         try {
-          await this.sendPacket(UsbCommandID.PCDriverStatus, 0, [0x01]);
+          await this.sendPacket(UsbCommand.HEARTBEAT, 0, [0x01]);
         } catch (_) {}
       }
     }, 8000);
@@ -204,6 +214,8 @@ class Transport {
     this.device = null;
     this.activeModel = null;
     this.pendingInputReports = [];
+    this.waiters.forEach((w) => w.resolve(null));
+    this.waiters = [];
     this.disconnectHandlers.forEach((cb) => {
       try {
         cb();
@@ -250,53 +262,79 @@ class Transport {
       throw new Error("Device is not connected");
     }
 
-    const start = Date.now();
-
-    while (Date.now() - start < timeoutMs) {
-      const idx = this.pendingInputReports.findIndex((r) => {
-        if (r.reportId !== REPORT_ID || r.data.length < 5) return false;
-
-        const cmdMatch = r.data[0] === expectedCmd || r.data[0] === 0x00;
-        if (!cmdMatch) return false;
-
-        if (expectedAddr !== null) {
-          const respAddr = (r.data[2] << 8) | r.data[3];
-          if (respAddr !== expectedAddr) return false;
-        }
-
-        return true;
-      });
-
-      if (idx !== -1) {
-        const [found] = this.pendingInputReports.splice(idx, 1);
-        return found.data;
+    const match = (repId, buf) => {
+      if (repId !== REPORT_ID || buf.length < 5) return false;
+      const cmdMatch = buf[0] === expectedCmd || buf[0] === 0x00;
+      if (!cmdMatch) return false;
+      if (expectedAddr !== null) {
+        const respAddr = (buf[2] << 8) | buf[3];
+        if (respAddr !== expectedAddr) return false;
       }
+      return true;
+    };
 
-      await this.sleep(5);
+    const idx = this.pendingInputReports.findIndex((r) =>
+      match(r.reportId, r.data),
+    );
+    if (idx !== -1) {
+      return this.pendingInputReports.splice(idx, 1)[0].data;
     }
 
-    return null;
+    return new Promise((resolve) => {
+      let timer = null;
+      const waiter = {
+        match,
+        resolve: (buf) => {
+          clearTimeout(timer);
+          resolve(buf);
+        },
+      };
+      timer = setTimeout(() => {
+        const i = this.waiters.indexOf(waiter);
+        if (i !== -1) this.waiters.splice(i, 1);
+        resolve(null);
+      }, timeoutMs);
+      this.waiters.push(waiter);
+    });
   }
 
   async awaitAck(cmdId, addr = null, timeoutMs = 400) {
-    const start = Date.now();
-    while (Date.now() - start < timeoutMs) {
-      const idx = this.pendingInputReports.findIndex((r) => {
-        if (r.reportId !== REPORT_ID || r.data.length < 5) return false;
-        if (r.data[0] !== cmdId) return false;
-        if (addr !== null) {
-          const respAddr = (r.data[2] << 8) | r.data[3];
-          if (respAddr !== addr) return false;
-        }
-        return true;
-      });
-      if (idx !== -1) {
-        this.pendingInputReports.splice(idx, 1);
-        return true;
+    if (!this.isConnected()) return false;
+
+    const match = (repId, buf) => {
+      if (repId !== REPORT_ID || buf.length < 5) return false;
+      if (buf[0] !== cmdId) return false;
+      if (addr !== null) {
+        const respAddr = (buf[2] << 8) | buf[3];
+        if (respAddr !== addr) return false;
       }
-      await this.sleep(5);
+      return true;
+    };
+
+    const idx = this.pendingInputReports.findIndex((r) =>
+      match(r.reportId, r.data),
+    );
+    if (idx !== -1) {
+      this.pendingInputReports.splice(idx, 1);
+      return true;
     }
-    return false;
+
+    return new Promise((resolve) => {
+      let timer = null;
+      const waiter = {
+        match,
+        resolve: () => {
+          clearTimeout(timer);
+          resolve(true);
+        },
+      };
+      timer = setTimeout(() => {
+        const i = this.waiters.indexOf(waiter);
+        if (i !== -1) this.waiters.splice(i, 1);
+        resolve(false);
+      }, timeoutMs);
+      this.waiters.push(waiter);
+    });
   }
 
   async exchange(cmdId, addr = 0, payload = [], timeoutMs = 600) {

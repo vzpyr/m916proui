@@ -109,13 +109,13 @@ export const HID_KEY_MAP = {
   MetaRight: { name: "RWin", code: 0x80 },
 };
 
+const KEY_BY_NAME = new Map(
+  Object.values(HID_KEY_MAP).map((v) => [v.name.toUpperCase(), v]),
+);
+
 export function keyByName(name) {
   if (!name) return null;
-  const upper = String(name).toUpperCase();
-  const entry = Object.entries(HID_KEY_MAP).find(
-    ([, v]) => v.name.toUpperCase() === upper,
-  );
-  return entry ? { name: entry[1].name, code: entry[1].code } : null;
+  return KEY_BY_NAME.get(String(name).toUpperCase()) || null;
 }
 
 export class MacroUI {
@@ -129,7 +129,8 @@ export class MacroUI {
   }
 
   init() {
-    stateManager.subscribe(() => {
+    stateManager.subscribe((_state, _hasChanges, meta) => {
+      if (meta?.source === "input") return;
       this.render();
     });
     this.render();
@@ -318,16 +319,23 @@ export class MacroUI {
     if (nameInput) {
       nameInput.addEventListener("input", () => {
         const val = nameInput.value.slice(0, MACRO_NAME_MAX);
-        stateManager.updateState((draft) => {
-          if (draft.macros[this.activeMacroIndex]) {
-            draft.macros[this.activeMacroIndex].name = val;
-          }
-        });
-        const el = this.container.querySelector("#macroNameInput");
-        if (el && document.activeElement !== el) {
-          el.focus();
-          el.setSelectionRange(val.length, val.length);
-        }
+        stateManager.updateState(
+          (draft) => {
+            if (draft.macros[this.activeMacroIndex]) {
+              draft.macros[this.activeMacroIndex].name = val;
+            }
+          },
+          { source: "input" },
+        );
+
+        const cardName = this.container.querySelector(
+          `.button-item-card[data-macro-idx="${this.activeMacroIndex}"] .button-item-name`,
+        );
+        if (cardName)
+          cardName.textContent = val || `Macro #${this.activeMacroIndex + 1}`;
+        const title = this.container.querySelector(".card-header .card-title");
+        if (title)
+          title.innerHTML = `${icon("play", 18)} ${val || "Macro Sequence Editor"}`;
       });
     }
 
@@ -371,7 +379,6 @@ export class MacroUI {
             );
           }
         });
-        this.render();
       });
     }
 
@@ -391,7 +398,6 @@ export class MacroUI {
             });
           }
         });
-        this.render();
       });
     }
 
@@ -403,14 +409,18 @@ export class MacroUI {
           Math.min(60000, parseInt(input.value, 10) || 20),
         );
         input.value = delayVal;
-        stateManager.updateState((draft) => {
-          if (
-            draft.macros[this.activeMacroIndex] &&
-            draft.macros[this.activeMacroIndex].steps[stepIdx]
-          ) {
-            draft.macros[this.activeMacroIndex].steps[stepIdx].delay = delayVal;
-          }
-        });
+        stateManager.updateState(
+          (draft) => {
+            if (
+              draft.macros[this.activeMacroIndex] &&
+              draft.macros[this.activeMacroIndex].steps[stepIdx]
+            ) {
+              draft.macros[this.activeMacroIndex].steps[stepIdx].delay =
+                delayVal;
+            }
+          },
+          { source: "input" },
+        );
       });
     });
 
@@ -426,7 +436,6 @@ export class MacroUI {
             draft.macros[this.activeMacroIndex].steps.splice(stepIdx, 1);
           }
         });
-        this.render();
       });
     });
   }

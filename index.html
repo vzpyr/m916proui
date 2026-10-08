@@ -9,12 +9,7 @@
     <title>M916 Pro UI</title>
     <link rel="icon" type="image/png" href="assets/favicon.png" />
 
-    <link rel="stylesheet" href="css/variables.css" />
-    <link rel="stylesheet" href="css/base.css" />
-    <link rel="stylesheet" href="css/layout.css" />
-    <link rel="stylesheet" href="css/components.css" />
-    <link rel="stylesheet" href="css/mouse-svg.css" />
-    <link rel="stylesheet" href="css/modals.css" />
+    <link rel="stylesheet" href="css/style.css" />
 
     <script>
       (function () {
@@ -129,7 +124,6 @@
             stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
-            style="display: none"
           >
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2v2" />
@@ -439,25 +433,6 @@
             </svg>
             Macro Manager
           </button>
-          <button class="nav-tab" data-tab="firmware">
-            <svg
-              class="lucide lucide-download tab-icon"
-              xmlns="http://www.w3.org/2000/svg"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 15V3" />
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <path d="m7 10 5 5 5-5" />
-            </svg>
-            Firmware Update
-          </button>
         </nav>
 
         <section id="buttonsPane" class="tab-pane active">
@@ -477,8 +452,6 @@
         <section id="shortcutsPane" class="tab-pane"></section>
 
         <section id="macroPane" class="tab-pane"></section>
-
-        <section id="firmwarePane" class="tab-pane"></section>
       </main>
     </div>
 
@@ -660,90 +633,6 @@
               >Calibrating...</span
             >
           </div>
-        </div>
-      </div>
-    </div>
-
-    <div id="firmwareModalBackdrop" class="modal-backdrop">
-      <div class="modal-card">
-        <div class="modal-header">
-          <div>
-            <h3 class="modal-title">Firmware Update</h3>
-            <span class="modal-subtitle"
-              >USB DFU transfer. Do not unplug the device until it
-              finishes</span
-            >
-          </div>
-          <button class="btn btn-icon sm ghost" id="closeFirmwareModalBtn">
-            <svg
-              class="lucide lucide-x"
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-          </button>
-        </div>
-        <div class="modal-body">
-          <div class="wizard-visual">
-            <div class="wizard-icon-wrap pulsing">
-              <svg
-                class="lucide lucide-download"
-                xmlns="http://www.w3.org/2000/svg"
-                width="32"
-                height="32"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M12 15V3" />
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <path d="m7 10 5 5 5-5" />
-              </svg>
-            </div>
-            <h4 class="wizard-title" id="firmwareWizardTitle">
-              Flashing Firmware
-            </h4>
-            <p class="wizard-instruction" id="firmwareWizardSub">
-              The device is being put into its USB DFU bootloader and the image
-              is transferred in 32-byte chunks.
-            </p>
-            <div class="wizard-progress-bar">
-              <div id="firmwareProgressFill" class="wizard-progress-fill"></div>
-            </div>
-            <span
-              id="firmwareStatusBadge"
-              class="wizard-status-badge in-progress"
-              >Starting...</span
-            >
-            <div class="firmware-pick" id="firmwarePickBootTip">
-              Press the button and select the bootloader device in the browser
-              dialog.
-            </div>
-            <button
-              class="btn accent sm mt-md"
-              id="firmwarePickBootBtn"
-              style="display: none"
-            >
-              Select Bootloader Device
-            </button>
-            <div class="firmware-log" id="firmwareLog"></div>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button class="btn ghost" id="firmwareAbortBtn">Abort</button>
-          <button class="btn accent" id="firmwareCloseBtn">Close</button>
         </div>
       </div>
     </div>

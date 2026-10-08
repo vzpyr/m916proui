@@ -166,7 +166,7 @@ export class MouseSvgVisualizer {
             </g>
 
             <rect x="270" y="160" width="24" height="40" rx="12" fill="var(--bg-input)" stroke="var(--border-default)" stroke-width="1" />
-            <rect x="274" y="164" width="16" height="12" rx="6" fill="var(--mouse-switch-thumb)" />
+            <rect x="274" y="184" width="16" height="12" rx="6" fill="var(--mouse-switch-thumb)" />
           </svg>
 
           <div class="button-callouts-overlay">

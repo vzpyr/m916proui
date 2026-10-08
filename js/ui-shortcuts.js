@@ -8,6 +8,17 @@ import {
 } from "./protocol.js";
 import { HID_KEY_MAP, keyByName } from "./ui-macros.js";
 
+const MODIFIER_CODES = new Set([
+  "ShiftLeft",
+  "ShiftRight",
+  "ControlLeft",
+  "ControlRight",
+  "AltLeft",
+  "AltRight",
+  "MetaLeft",
+  "MetaRight",
+]);
+
 export class ShortcutsUI {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
@@ -17,7 +28,8 @@ export class ShortcutsUI {
   }
 
   init() {
-    stateManager.subscribe(() => {
+    stateManager.subscribe((_state, _hasChanges, meta) => {
+      if (meta?.source === "input") return;
       this.render();
     });
     this.render();
@@ -27,6 +39,9 @@ export class ShortcutsUI {
     if (!this.container) return;
 
     const shortcuts = stateManager.current.shortcuts || [];
+    const populatedCount = shortcuts.filter(
+      (s) => s?.keys && s.keys.length > 0,
+    ).length;
 
     this.container.innerHTML = `
       <div class="grid-2col">
@@ -35,7 +50,7 @@ export class ShortcutsUI {
             <div class="card-title-group">
               <span class="card-title">
                 ${icon("keyboard", 18)}
-                Shortcut Key Slots (${shortcuts.length} / ${SHORTCUT_COUNT})
+                Shortcut Key Slots (${populatedCount} / ${SHORTCUT_COUNT})
               </span>
               <span class="card-desc">Stored key combinations played by shortcut bindings</span>
             </div>
@@ -200,17 +215,7 @@ export class ShortcutsUI {
       e.stopPropagation();
       const keyInfo = HID_KEY_MAP[e.code] ||
         keyByName(e.key) || { name: e.key.toUpperCase(), code: 0x04 };
-      const type =
-        e.code === "ShiftLeft" ||
-        e.code === "ShiftRight" ||
-        e.code === "ControlLeft" ||
-        e.code === "ControlRight" ||
-        e.code === "AltLeft" ||
-        e.code === "AltRight" ||
-        e.code === "MetaLeft" ||
-        e.code === "MetaRight"
-          ? "mod"
-          : "key";
+      const type = MODIFIER_CODES.has(e.code) ? "mod" : "key";
       this.updateKeys([
         ...this.currentKeys(),
         { type, keyState: 1, hidCode: keyInfo.code, delay: 0 },

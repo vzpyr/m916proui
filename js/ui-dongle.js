@@ -15,7 +15,8 @@ export class DongleUI {
   }
 
   init() {
-    stateManager.subscribe(() => {
+    stateManager.subscribe((_state, _hasChanges, meta) => {
+      if (meta?.source === "input") return;
       this.render();
     });
     this.render();
@@ -113,9 +114,16 @@ export class DongleUI {
     radios.forEach((radio) => {
       radio.addEventListener("change", () => {
         const mode = parseInt(radio.value, 10);
-        stateManager.updateState((draft) => {
-          if (!draft.dongleRgb) draft.dongleRgb = { mode: 2, colors: [] };
-          draft.dongleRgb.mode = mode;
+        stateManager.updateState(
+          (draft) => {
+            if (!draft.dongleRgb) draft.dongleRgb = { mode: 2, colors: [] };
+            draft.dongleRgb.mode = mode;
+          },
+          { source: "input" },
+        );
+        this.container.querySelectorAll(".button-item-card").forEach((card) => {
+          const r = card.querySelector('input[name="dongleMode"]');
+          card.classList.toggle("active", !!(r && r.checked));
         });
       });
     });
