@@ -37,25 +37,24 @@ export class MouseSvgVisualizer {
         <div class="mouse-svg-wrapper">
           <svg class="mouse-svg" viewBox="0 0 460 380" xmlns="http://www.w3.org/2000/svg">
 
-            <rect class="mouse-part mouse-base" x="140" y="30" width="180" height="320" rx="12" />
+            <rect class="mouse-base" x="140" y="30" width="180" height="320" rx="24" />
 
-            <rect x="148" y="160" width="164" height="182" rx="12" fill="var(--bg-surface-raised)" stroke="var(--border-default)" stroke-width="1.5" />
+            <rect class="mouse-panel" x="148" y="160" width="164" height="182" rx="16" />
 
             <rect id="svg-btn-0" class="mouse-part mouse-button-part ${this.activeButtonIndex === 0 ? "active" : ""}"
-              x="148" y="38" width="66" height="114" rx="12"
+              x="148" y="38" width="66" height="114" rx="16"
               data-btn="0" title="Button 1: Left Click" />
 
             <rect id="svg-btn-1" class="mouse-part mouse-button-part ${this.activeButtonIndex === 1 ? "active" : ""}"
-              x="246" y="38" width="66" height="114" rx="12"
+              x="246" y="38" width="66" height="114" rx="16"
               data-btn="1" title="Button 2: Right Click" />
 
-            <rect id="svg-btn-2" class="mouse-part mouse-wheel-part ${this.activeButtonIndex === 2 ? "active" : ""}"
-              x="218" y="38" width="24" height="52" rx="12"
+            <rect id="svg-btn-2" class="mouse-part mouse-button-part ${this.activeButtonIndex === 2 ? "active" : ""}"
+              x="218" y="69" width="24" height="52" rx="8"
               data-btn="2" title="Button 3: Middle Click" />
 
-            <line x1="220" y1="50" x2="240" y2="50" stroke="var(--mouse-wheel-line)" stroke-width="1.5" />
-            <line x1="220" y1="62" x2="240" y2="62" stroke="var(--mouse-wheel-line)" stroke-width="1.5" />
-            <line x1="220" y1="74" x2="240" y2="74" stroke="var(--mouse-wheel-line)" stroke-width="1.5" />
+            <line class="mouse-wheel-tread" x1="223" y1="76" x2="237" y2="76" />
+            <line class="mouse-wheel-tread" x1="223" y1="114" x2="237" y2="114" />
 
             <rect id="svg-btn-4" class="mouse-part mouse-button-part ${this.activeButtonIndex === 4 ? "active" : ""}"
               x="126" y="130" width="12" height="42" rx="6"
@@ -75,17 +74,17 @@ export class MouseSvgVisualizer {
               <text class="pin-text">2</text>
             </g>
 
-            <g id="pin-2" class="callout-pin ${this.activeButtonIndex === 2 ? "active" : ""}" data-btn="2" transform="translate(230, 42)">
+            <g id="pin-2" class="callout-pin ${this.activeButtonIndex === 2 ? "active" : ""}" data-btn="2" transform="translate(230, 95)">
               <rect x="-10" y="-10" width="20" height="20" rx="10" class="pin-circle" />
               <text class="pin-text">3</text>
             </g>
 
-            <g id="pin-4" class="callout-pin ${this.activeButtonIndex === 4 ? "active" : ""}" data-btn="4" transform="translate(112, 151)">
+            <g id="pin-4" class="callout-pin ${this.activeButtonIndex === 4 ? "active" : ""}" data-btn="4" transform="translate(110, 151)">
               <rect x="-10" y="-10" width="20" height="20" rx="10" class="pin-circle" />
               <text class="pin-text">5</text>
             </g>
 
-            <g id="pin-3" class="callout-pin ${this.activeButtonIndex === 3 ? "active" : ""}" data-btn="3" transform="translate(112, 201)">
+            <g id="pin-3" class="callout-pin ${this.activeButtonIndex === 3 ? "active" : ""}" data-btn="3" transform="translate(110, 201)">
               <rect x="-10" y="-10" width="20" height="20" rx="10" class="pin-circle" />
               <text class="pin-text">4</text>
             </g>
@@ -147,26 +146,27 @@ export class MouseSvgVisualizer {
         <div class="mouse-svg-wrapper">
           <svg class="mouse-svg" viewBox="0 0 460 380" xmlns="http://www.w3.org/2000/svg">
 
-            <rect class="mouse-part mouse-base" x="140" y="30" width="180" height="320" rx="12" />
+            <rect class="mouse-base" x="140" y="30" width="180" height="320" rx="24" />
 
-            <rect x="156" y="46" width="148" height="24" rx="12" fill="var(--mouse-skate)" stroke="var(--mouse-skate-border)" stroke-width="1.5" />
+            <rect class="mouse-skate" x="148" y="38" width="164" height="32" rx="16" />
 
-            <rect x="156" y="310" width="148" height="24" rx="12" fill="var(--mouse-skate)" stroke="var(--mouse-skate-border)" stroke-width="1.5" />
+            <rect class="mouse-skate" x="148" y="310" width="164" height="32" rx="16" />
 
-            <rect x="205" y="145" width="50" height="70" rx="12" fill="var(--mouse-sensor-bg)" stroke="var(--border-default)" stroke-width="1.5" />
-            <rect x="218" y="165" width="24" height="30" rx="12" fill="var(--bg-input)" stroke="var(--accent)" stroke-width="1.5" />
+            <rect class="mouse-recess" x="204" y="154" width="52" height="72" rx="16" />
+            <rect class="mouse-sensor-lens" x="212" y="162" width="36" height="56" rx="8" />
+            <circle class="mouse-sensor-aperture" cx="230" cy="190" r="6" />
 
             <rect id="svg-btn-5" class="mouse-part mouse-button-part ${this.activeButtonIndex === 5 ? "active" : ""}"
-              x="164" y="160" width="26" height="40" rx="12"
+              x="164" y="166" width="26" height="48" rx="8"
               data-btn="5" title="Button 6: DPI Switch (Underside)" />
 
-            <g id="pin-5" class="callout-pin ${this.activeButtonIndex === 5 ? "active" : ""}" data-btn="5" transform="translate(177, 180)">
+            <g id="pin-5" class="callout-pin ${this.activeButtonIndex === 5 ? "active" : ""}" data-btn="5" transform="translate(177, 190)">
               <rect x="-10" y="-10" width="20" height="20" rx="10" class="pin-circle" />
               <text class="pin-text">6</text>
             </g>
 
-            <rect x="270" y="160" width="24" height="40" rx="12" fill="var(--bg-input)" stroke="var(--border-default)" stroke-width="1" />
-            <rect x="274" y="184" width="16" height="12" rx="6" fill="var(--mouse-switch-thumb)" />
+            <rect class="mouse-recess" x="270" y="166" width="26" height="48" rx="8" />
+            <rect class="mouse-switch-thumb" x="274" y="190" width="18" height="20" rx="4" />
           </svg>
 
           <div class="button-callouts-overlay">

@@ -18,6 +18,7 @@ class Transport {
     this.waiters = [];
     this.heartbeatTimer = null;
     this.isListening = false;
+    this._exchangeQueue = Promise.resolve();
 
     if (typeof navigator !== "undefined" && navigator.hid) {
       navigator.hid.addEventListener("connect", (e) => {
@@ -337,15 +338,15 @@ class Transport {
     });
   }
 
-  async exchange(cmdId, addr = 0, payload = [], timeoutMs = 600) {
-    this.pendingInputReports = [];
-    await this.sendPacket(cmdId, addr, payload);
-    const resp = await this.readResponse(
-      cmdId,
-      addr !== 0 ? addr : null,
-      timeoutMs,
-    );
-    return resp;
+  exchange(cmdId, addr = 0, payload = [], timeoutMs = 600) {
+    const run = async () => {
+      this.pendingInputReports = [];
+      await this.sendPacket(cmdId, addr, payload);
+      return this.readResponse(cmdId, addr !== 0 ? addr : null, timeoutMs);
+    };
+    const next = this._exchangeQueue.then(run, run);
+    this._exchangeQueue = next.catch(() => {});
+    return next;
   }
 
   async waitForReconnect(maxAttempts = 15, intervalMs = 250) {

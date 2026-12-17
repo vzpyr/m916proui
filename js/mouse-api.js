@@ -22,6 +22,44 @@ import {
   commitShortcutsToFlash as commitShortcuts,
 } from "./macro-codec.js";
 
+const BATTERY_MV_CURVE = [
+  [3050, 0],
+  [3420, 5],
+  [3480, 10],
+  [3540, 15],
+  [3600, 20],
+  [3660, 25],
+  [3720, 30],
+  [3760, 35],
+  [3800, 40],
+  [3840, 45],
+  [3880, 50],
+  [3920, 55],
+  [3940, 60],
+  [3960, 65],
+  [3980, 70],
+  [4000, 75],
+  [4020, 80],
+  [4040, 85],
+  [4060, 90],
+  [4080, 95],
+  [4110, 100],
+];
+
+export function mvToBatteryPercent(mv) {
+  if (mv <= BATTERY_MV_CURVE[0][0]) return 0;
+  const last = BATTERY_MV_CURVE[BATTERY_MV_CURVE.length - 1];
+  if (mv >= last[0]) return 100;
+  for (let i = 1; i < BATTERY_MV_CURVE.length; i++) {
+    const [v1, p1] = BATTERY_MV_CURVE[i];
+    if (mv <= v1) {
+      const [v0, p0] = BATTERY_MV_CURVE[i - 1];
+      return Math.round(p0 + ((mv - v0) / (v1 - v0)) * (p1 - p0));
+    }
+  }
+  return 100;
+}
+
 const DEFAULT_DPI_COLORS = [
   { r: 255, g: 0, b: 0 },
   { r: 0, g: 255, b: 0 },
@@ -100,22 +138,43 @@ export class MouseApi {
   }
 
   static async readBattery() {
-    try {
-      const resp = await transport.exchange(UsbCommand.BATTERY, 0, [], 600);
-      if (!resp || resp.length < 6) return null;
-      const level = resp[5];
-      const isCharging = resp[6];
-      if (level < 1 || level > 100 || (isCharging !== 0 && isCharging !== 1)) {
-        return null;
-      }
-      return {
-        mv: (resp[7] << 8) | resp[8],
-        percent: level,
-        isCharging: !!isCharging,
-      };
-    } catch (_) {
-      return null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const resp = await transport.exchange(UsbCommand.BATTERY, 0, [], 600);
+        if (!resp || resp.length < 9) continue;
+        if (resp[0] === UsbCommand.STATUS_EVENT) continue;
+
+        const rawLevel = resp[5];
+        const isCharging = resp[6];
+        if (isCharging !== 0 && isCharging !== 1) continue;
+
+        const mv = (resp[7] << 8) | resp[8];
+        const validMv = mv >= 2500 && mv <= 4500;
+        if (validMv) {
+          const percent =
+            isCharging === 0
+              ? mvToBatteryPercent(mv)
+              : rawLevel >= 1 && rawLevel <= 100
+                ? rawLevel
+                : mvToBatteryPercent(mv);
+          return {
+            mv,
+            percent,
+            isCharging: !!isCharging,
+          };
+        }
+
+        if (mv === 0 && rawLevel >= 1 && rawLevel <= 100) {
+          return {
+            mv: 0,
+            percent: rawLevel,
+            isCharging: !!isCharging,
+          };
+        }
+      } catch (_) {}
+      if (attempt === 0) await transport.sleep(50);
     }
+    return null;
   }
 
   static async readCidMid() {
@@ -126,7 +185,13 @@ export class MouseApi {
         [0x01],
         600,
       );
-      if (resp && resp.length >= 7 && resp[4] === 2) {
+      if (
+        resp &&
+        resp.length >= 7 &&
+        resp[4] === 2 &&
+        resp[5] > 0 &&
+        resp[6] > 0
+      ) {
         return { cid: resp[5], mid: resp[6] };
       }
     } catch (_) {}
@@ -209,22 +274,6 @@ export class MouseApi {
     }
     await transport.sendPacket(UsbCommand.SET_DONGLE_LED, 0, payload);
     await transport.sleep(50);
-  }
-
-  static async startDonglePairing(cid = 23, mid = 5) {
-    await transport.sendPacket(UsbCommand.PAIR, 0, [cid & 0xff, mid & 0xff]);
-    await transport.sleep(100);
-  }
-
-  static async getPairState() {
-    const resp = await transport.exchange(
-      UsbCommand.PAIR_STATUS,
-      0,
-      [0x01],
-      500,
-    );
-    if (!resp) return 1;
-    return resp[5] || 1;
   }
 
   static async enterSurfaceCalibration() {

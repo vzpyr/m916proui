@@ -111,24 +111,33 @@ export function normalizeProfile(s) {
         b: Number(c.b) || 0,
       })),
     },
-    macros: (s.macros || []).map((m) => ({
-      name: String(m.name || "").slice(0, 30),
-      steps: (m.steps || []).map((step) => ({
-        type: String(step.type || "key"),
-        keyState: Number(step.keyState) || 0,
-        value: String(step.value || ""),
-        hidCode: Number(step.hidCode) || 0,
-        delay: Number(step.delay) || 20,
-      })),
-    })),
-    shortcuts: (s.shortcuts || []).map((sc) => ({
-      keys: (sc.keys || []).map((key) => ({
-        type: String(key.type || "key"),
-        keyState: Number(key.keyState) || 0,
-        hidCode: Number(key.hidCode) || 0,
-        delay: Number(key.delay) || 20,
-      })),
-    })),
+    macros: Array.from({ length: 16 }, (_, i) => {
+      const m = (s.macros || [])[i];
+      if (!m || !Array.isArray(m.steps) || m.steps.length === 0) {
+        return { name: "", steps: [] };
+      }
+      return {
+        name: String(m.name || "").slice(0, 30),
+        steps: m.steps.map((step) => ({
+          type: String(step.type || "key"),
+          keyState: Number(step.keyState) || 0,
+          value: String(step.value || ""),
+          hidCode: Number(step.hidCode) || 0,
+          delay: Number(step.delay) || 20,
+        })),
+      };
+    }),
+    shortcuts: Array.from({ length: 16 }, (_, i) => {
+      const sc = (s.shortcuts || [])[i];
+      return {
+        keys: ((sc && sc.keys) || []).map((key) => ({
+          type: String(key.type || "key"),
+          keyState: Number(key.keyState) || 0,
+          hidCode: Number(key.hidCode) || 0,
+          delay: Number(key.delay) || 20,
+        })),
+      };
+    }),
   };
 }
 

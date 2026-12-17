@@ -5,8 +5,14 @@ import {
   SHORTCUT_MAX_KEYS,
   HID_KEY_NAMES,
   MODIFIER_NAMES,
+  MOUSE_BUTTON_MASKS,
 } from "./protocol.js";
-import { HID_KEY_MAP, keyByName } from "./ui-macros.js";
+import {
+  HID_KEY_MAP,
+  keyByName,
+  escapeHtml,
+  renderMouseClickOptions,
+} from "./ui-macros.js";
 
 const MODIFIER_CODES = new Set([
   "ShiftLeft",
@@ -24,6 +30,7 @@ export class ShortcutsUI {
     this.container = document.getElementById(containerId);
     this.activeSlot = 0;
     this.isRecording = false;
+    this._keyListener = null;
     this.init();
   }
 
@@ -35,6 +42,14 @@ export class ShortcutsUI {
     this.render();
   }
 
+  stopRecording() {
+    if (this._keyListener) {
+      window.removeEventListener("keydown", this._keyListener, true);
+      this._keyListener = null;
+    }
+    this.isRecording = false;
+  }
+
   render() {
     if (!this.container) return;
 
@@ -42,6 +57,8 @@ export class ShortcutsUI {
     const populatedCount = shortcuts.filter(
       (s) => s?.keys && s.keys.length > 0,
     ).length;
+    const keys = this.currentKeys();
+    const atLimit = keys.length >= SHORTCUT_MAX_KEYS;
 
     this.container.innerHTML = `
       <div class="grid-2col">
@@ -50,18 +67,18 @@ export class ShortcutsUI {
             <div class="card-title-group">
               <span class="card-title">
                 ${icon("keyboard", 18)}
-                Shortcut Key Slots (${populatedCount} / ${SHORTCUT_COUNT})
+                Shortcut Slots (${populatedCount} / ${SHORTCUT_COUNT})
               </span>
-              <span class="card-desc">Stored key combinations played by shortcut bindings</span>
+              <span class="card-desc">On-board flash shortcut combinations</span>
             </div>
           </div>
           <div class="card-body scroll-list">
             ${Array.from({ length: SHORTCUT_COUNT }, (_, i) => {
               const sc = shortcuts[i];
-              const keys = (sc && sc.keys) || [];
+              const slotKeys = (sc && sc.keys) || [];
               const summary =
-                keys.length > 0
-                  ? keys.map((k) => this.labelFor(k)).join(" + ")
+                slotKeys.length > 0
+                  ? slotKeys.map((k) => this.labelFor(k)).join(" + ")
                   : "Empty";
               return `
                 <div class="button-item-card clickable ${this.activeSlot === i ? "active" : ""}" data-slot="${i}">
@@ -69,7 +86,7 @@ export class ShortcutsUI {
                     <span class="button-item-index">${i + 1}</span>
                     <div class="button-item-details">
                       <span class="button-item-name">Shortcut #${i + 1}</span>
-                      <span class="button-item-binding">${summary}</span>
+                      <span class="button-item-binding">${escapeHtml(summary)}</span>
                     </div>
                   </div>
                 </div>
@@ -87,35 +104,38 @@ export class ShortcutsUI {
               </span>
               <span class="card-desc">Up to ${SHORTCUT_MAX_KEYS} keys in sequence</span>
             </div>
-            <button class="btn sm danger" id="clearShortcutBtn">Clear</button>
+            <button class="btn sm danger" id="clearShortcutBtn" ${keys.length === 0 ? "disabled" : ""}>Clear</button>
           </div>
           <div class="card-body">
             <div class="flex-between mt-md">
-              <span class="setting-label">Keys (${this.currentKeys().length} / ${SHORTCUT_MAX_KEYS})</span>
+              <span class="setting-label">Keys (${keys.length} / ${SHORTCUT_MAX_KEYS})</span>
               <div class="flex-gap-xs">
-                <button class="btn sm ${this.isRecording ? "danger" : "accent"}" id="recordShortcutKeyBtn">
+                <button class="btn sm ${this.isRecording ? "danger" : "accent"}" id="recordShortcutKeyBtn" ${!this.isRecording && atLimit ? "disabled" : ""}>
                   ${this.isRecording ? "Press Key..." : `${icon("plus", 14)} Add Key`}
                 </button>
-                <button class="btn sm" id="addClickShortcutBtn" ${this.currentKeys().length >= SHORTCUT_MAX_KEYS ? "disabled" : ""}>${icon("plus", 14)} Click</button>
+                <select id="shortcutClickButtonSelect" title="Mouse button to add" class="select-sm" ${atLimit ? "disabled" : ""}>
+                  ${renderMouseClickOptions()}
+                </select>
+                <button class="btn sm" id="addClickShortcutBtn" ${atLimit ? "disabled" : ""}>${icon("plus", 14)} Click</button>
               </div>
             </div>
             <div id="shortcutKeysList" class="step-list">
               ${
-                this.currentKeys().length > 0
-                  ? this.currentKeys()
+                keys.length > 0
+                  ? keys
                       .map(
                         (key, idx) => `
-                <div class="dpi-stage-row macro-step-row">
+                <div class="dpi-stage-row shortcut-step-row">
                   <span class="step-idx">${idx + 1}</span>
                   <span class="badge font-mono">${key.type === "mouse" ? "mouse" : key.type === "mod" ? "mod" : "key"}</span>
-                  <span class="step-value">${this.labelFor(key)}</span>
+                  <span class="step-value">${escapeHtml(this.labelFor(key))}</span>
                   <button class="btn sm ghost icon-danger delete-shortcut-key-btn" data-index="${idx}" title="Remove Key">${icon("x", 12, "var(--danger)")}</button>
                 </div>
               `,
                       )
                       .join("")
                   : `<p class="empty-hint">
-                No keys. Press "+ Add Key" and type, or add a mouse click.
+                No keys configured. Click "+ Add Key" and type, or "+ Click" above.
               </p>`
               }
             </div>
@@ -139,13 +159,7 @@ export class ShortcutsUI {
     if (!key) return "";
     if (key.type === "mouse") {
       return (
-        {
-          1: "Left Click",
-          2: "Right Click",
-          4: "Middle Click",
-          8: "Side Backward",
-          16: "Side Forward",
-        }[key.hidCode] || `Click 0x${key.hidCode.toString(16)}`
+        MOUSE_BUTTON_MASKS[key.hidCode] || `Click 0x${key.hidCode.toString(16)}`
       );
     }
     if (key.type === "mod") {
@@ -158,7 +172,7 @@ export class ShortcutsUI {
     this.container.querySelectorAll("[data-slot]").forEach((card) => {
       card.addEventListener("click", () => {
         this.activeSlot = parseInt(card.getAttribute("data-slot"), 10);
-        this.isRecording = false;
+        this.stopRecording();
         this.render();
       });
     });
@@ -166,6 +180,7 @@ export class ShortcutsUI {
     const clearBtn = this.container.querySelector("#clearShortcutBtn");
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
+        this.stopRecording();
         this.updateKeys([]);
       });
     }
@@ -176,11 +191,17 @@ export class ShortcutsUI {
     }
 
     const addClick = this.container.querySelector("#addClickShortcutBtn");
+    const clickSelect = this.container.querySelector(
+      "#shortcutClickButtonSelect",
+    );
     if (addClick) {
       addClick.addEventListener("click", () => {
+        const cur = this.currentKeys();
+        if (cur.length >= SHORTCUT_MAX_KEYS) return;
+        const hid = clickSelect ? parseInt(clickSelect.value, 10) : 1;
         this.updateKeys([
-          ...this.currentKeys(),
-          { type: "mouse", keyState: 1, hidCode: 1, delay: 0 },
+          ...cur,
+          { type: "mouse", keyState: 1, hidCode: hid, delay: 0 },
         ]);
       });
     }
@@ -191,7 +212,7 @@ export class ShortcutsUI {
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
           const idx = parseInt(btn.getAttribute("data-index"), 10);
-          const keys = this.currentKeys();
+          const keys = [...this.currentKeys()];
           keys.splice(idx, 1);
           this.updateKeys(keys);
         });
@@ -201,12 +222,17 @@ export class ShortcutsUI {
   updateKeys(keys) {
     stateManager.updateState((draft) => {
       if (!draft.shortcuts) draft.shortcuts = [];
+      for (let i = 0; i <= this.activeSlot; i++) {
+        if (!draft.shortcuts[i]) draft.shortcuts[i] = { keys: [] };
+      }
       draft.shortcuts[this.activeSlot] = { keys };
     });
   }
 
   startRecording() {
     if (this.isRecording) return;
+    if (this.currentKeys().length >= SHORTCUT_MAX_KEYS) return;
+
     this.isRecording = true;
     this.render();
 
@@ -216,15 +242,19 @@ export class ShortcutsUI {
       const keyInfo = HID_KEY_MAP[e.code] ||
         keyByName(e.key) || { name: e.key.toUpperCase(), code: 0x04 };
       const type = MODIFIER_CODES.has(e.code) ? "mod" : "key";
-      this.updateKeys([
-        ...this.currentKeys(),
-        { type, keyState: 1, hidCode: keyInfo.code, delay: 0 },
-      ]);
-      window.removeEventListener("keydown", listener, true);
-      this.isRecording = false;
-      this.render();
+      this.stopRecording();
+      const cur = this.currentKeys();
+      if (cur.length < SHORTCUT_MAX_KEYS) {
+        this.updateKeys([
+          ...cur,
+          { type, keyState: 1, hidCode: keyInfo.code, delay: 0 },
+        ]);
+      } else {
+        this.render();
+      }
     };
 
+    this._keyListener = listener;
     window.addEventListener("keydown", listener, { capture: true, once: true });
   }
 }

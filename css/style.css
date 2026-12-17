@@ -29,12 +29,20 @@
   --focus-ring: rgba(255, 45, 63, 0.35);
   --on-accent: #fff;
   --on-danger: #fff;
-  --mouse-body: #171922;
-  --mouse-skate: #242838;
-  --mouse-skate-border: #3d465c;
-  --mouse-wheel: #2d3242;
-  --mouse-sensor-bg: #0b0d13;
-  --mouse-switch-thumb: #3a4258;
+  --mouse-stroke-width: 1.5px;
+  --mouse-stroke: var(--border-highlight);
+  --mouse-shell-fill: #161821;
+  --mouse-surface-fill: #1c1f2b;
+  --mouse-recess-fill: #101218;
+  --mouse-button-fill: #222634;
+  --mouse-button-hover-fill: #2a2f40;
+  --mouse-button-active-fill: var(--accent-subtle);
+  --mouse-active-stroke: var(--accent);
+  --mouse-active-glow: drop-shadow(0 0 8px var(--accent-glow));
+  --mouse-pin-fill: var(--bg-surface);
+  --mouse-pin-text: var(--text-secondary);
+  --mouse-pin-active-text: var(--on-accent);
+  --mouse-shadow: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.6);
@@ -68,12 +76,20 @@
   --danger-border: #fecaca;
   --info: #2563eb;
   --focus-ring: rgba(217, 45, 58, 0.3);
-  --mouse-body: #e5e9f2;
-  --mouse-skate: #c6cee0;
-  --mouse-skate-border: #abb6ce;
-  --mouse-wheel: #b4bfd4;
-  --mouse-sensor-bg: #eef1f8;
-  --mouse-switch-thumb: #8d9bb5;
+  --mouse-stroke-width: 1.5px;
+  --mouse-stroke: var(--border-highlight);
+  --mouse-shell-fill: #e6eaf2;
+  --mouse-surface-fill: #eef1f8;
+  --mouse-recess-fill: #d6dce9;
+  --mouse-button-fill: #f8f9fc;
+  --mouse-button-hover-fill: #ffffff;
+  --mouse-button-active-fill: var(--accent-subtle);
+  --mouse-active-stroke: var(--accent);
+  --mouse-active-glow: drop-shadow(0 0 8px var(--accent-glow));
+  --mouse-pin-fill: var(--bg-surface);
+  --mouse-pin-text: var(--text-secondary);
+  --mouse-pin-active-text: var(--on-accent);
+  --mouse-shadow: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.12));
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
   --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.12);
@@ -290,12 +306,21 @@ header {
 }
 .profile-btn,
 .segment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 4px 8px;
   font-size: 0.7rem;
   font-weight: 600;
   border-radius: 6px;
   color: var(--text-muted);
   transition: all 0.15s ease;
+}
+
+.profile-btn svg,
+.segment-btn svg {
+  flex-shrink: 0;
 }
 
 .segment-btn {
@@ -457,8 +482,97 @@ header {
 .disconnect-card p {
   font-size: 0.8rem;
   color: var(--text-secondary);
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   line-height: 1.6;
+}
+.modal-error {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  margin-bottom: 16px;
+  line-height: 1.4;
+  text-align: left;
+}
+.linux-hint {
+  background: var(--bg-surface-raised);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+.linux-hint summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.linux-hint summary::-webkit-details-marker {
+  display: none;
+}
+.linux-hint summary svg {
+  color: var(--text-secondary);
+  transition: transform 0.15s ease;
+}
+.linux-hint[open] summary svg {
+  transform: rotate(180deg);
+}
+.linux-hint-body {
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.linux-hint-body p {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  line-height: 1.45;
+}
+.linux-hint-code {
+  position: relative;
+}
+.linux-hint pre {
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  padding: 10px;
+  overflow-x: auto;
+}
+.linux-hint code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+.copy-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface-raised);
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+.copy-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-highlight);
+}
+.copy-btn.copied {
+  color: var(--success);
+  border-color: var(--success);
 }
 .btn {
   display: inline-flex;
@@ -803,7 +917,7 @@ select {
 }
 .dpi-stage-row {
   display: grid;
-  grid-template-columns: 36px 36px 1fr 110px 40px;
+  grid-template-columns: 36px 36px 1fr 110px 36px 32px;
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
@@ -844,6 +958,11 @@ select {
 
 .macro-step-row {
   grid-template-columns: 24px 80px 1fr 90px 32px;
+  padding: 6px 12px;
+}
+
+.shortcut-step-row {
+  grid-template-columns: 24px 80px 1fr 32px;
   padding: 6px 12px;
 }
 .notify-container {
@@ -1027,7 +1146,7 @@ select {
 .mouse-svg {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.4));
+  filter: var(--mouse-shadow);
   user-select: none;
 }
 .mouse-part {
@@ -1035,60 +1154,70 @@ select {
   transition: all 0.15s ease;
 }
 .mouse-base {
-  fill: var(--mouse-body);
-  stroke: var(--border-default);
-  stroke-width: 2;
+  fill: var(--mouse-shell-fill);
+  stroke: var(--mouse-stroke);
+  stroke-width: var(--mouse-stroke-width);
+}
+.mouse-panel,
+.mouse-skate,
+.mouse-sensor-lens,
+.mouse-switch-thumb {
+  fill: var(--mouse-surface-fill);
+  stroke: var(--mouse-stroke);
+  stroke-width: var(--mouse-stroke-width);
+}
+.mouse-recess,
+.mouse-sensor-aperture {
+  fill: var(--mouse-recess-fill);
+  stroke: var(--mouse-stroke);
+  stroke-width: var(--mouse-stroke-width);
 }
 .mouse-button-part {
-  fill: var(--bg-surface-raised);
-  stroke: var(--border-highlight);
-  stroke-width: 1.5;
+  fill: var(--mouse-button-fill);
+  stroke: var(--mouse-stroke);
+  stroke-width: var(--mouse-stroke-width);
 }
 .mouse-button-part:hover {
-  fill: var(--bg-surface-active);
-  stroke: var(--accent);
+  fill: var(--mouse-button-hover-fill);
+  stroke: var(--mouse-active-stroke);
 }
 .mouse-button-part.active {
-  fill: var(--accent-subtle);
-  stroke: var(--accent);
-  filter: drop-shadow(0 0 8px var(--accent-glow));
+  fill: var(--mouse-button-active-fill);
+  stroke: var(--mouse-active-stroke);
+  filter: var(--mouse-active-glow);
 }
-.mouse-wheel-part {
-  fill: var(--mouse-wheel);
-  stroke: var(--border-default);
-  stroke-width: 1.5;
-}
-.mouse-wheel-part:hover,
-.mouse-wheel-part.active {
-  fill: var(--accent-subtle);
-  stroke: var(--accent);
+.mouse-wheel-tread {
+  stroke: var(--mouse-stroke);
+  stroke-width: var(--mouse-stroke-width);
+  stroke-linecap: round;
+  pointer-events: none;
 }
 .callout-pin {
   cursor: pointer;
 }
 .pin-circle {
-  fill: var(--bg-surface);
-  stroke: var(--border-highlight);
-  stroke-width: 2;
+  fill: var(--mouse-pin-fill);
+  stroke: var(--mouse-stroke);
+  stroke-width: var(--mouse-stroke-width);
   transition: all 0.15s ease;
 }
 .pin-text {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 11px;
   font-weight: 700;
-  fill: var(--text-secondary);
+  fill: var(--mouse-pin-text);
   text-anchor: middle;
   dominant-baseline: central;
 }
 
 .callout-pin.active .pin-circle,
 .callout-pin:hover .pin-circle {
-  stroke: var(--accent);
-  fill: var(--accent);
+  stroke: var(--mouse-active-stroke);
+  fill: var(--mouse-active-stroke);
 }
 .callout-pin.active .pin-text,
 .callout-pin:hover .pin-text {
-  fill: var(--on-accent);
+  fill: var(--mouse-pin-active-text);
 }
 .button-callouts-overlay {
   position: absolute;

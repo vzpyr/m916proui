@@ -5,7 +5,6 @@ import { MouseSvgVisualizer } from "./ui-mouse-svg.js";
 import { ButtonMappingUI } from "./ui-buttons.js";
 import { DpiUI } from "./ui-dpi.js";
 import { SensorUI } from "./ui-sensor.js";
-import { DongleUI } from "./ui-dongle.js";
 import { MacroUI } from "./ui-macros.js";
 import { ShortcutsUI } from "./ui-shortcuts.js";
 import { codeToPollingRate } from "./protocol.js";
@@ -45,6 +44,9 @@ class App {
     this.disconnectOverlay = document.getElementById("disconnectOverlay");
     this.disconnectTitle = document.getElementById("disconnectTitle");
     this.disconnectMsg = document.getElementById("disconnectMsg");
+    this.disconnectError = document.getElementById("disconnectError");
+    this.linuxHintCopy = document.getElementById("linuxHintCopy");
+    this.linuxHintCode = document.getElementById("linuxHintCode");
     this.notifyContainer = document.getElementById("notifyContainer");
 
     this.connectHeaderBtn = document.getElementById("connectHeaderBtn");
@@ -63,40 +65,33 @@ class App {
   }
 
   initTheme() {
-    const saved = localStorage.getItem("theme");
-    if (saved) {
-      this.setTheme(saved, false);
-    } else {
-      const systemDark =
-        window.matchMedia &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const theme = systemDark ? "dark" : "light";
-      this.setTheme(theme, false);
-    }
+    this.hasManualTheme = false;
+    const systemDark =
+      window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches;
+    this.setTheme(systemDark ? "dark" : "light");
 
     if (window.matchMedia) {
       window
         .matchMedia("(prefers-color-scheme: dark)")
         .addEventListener("change", (e) => {
-          if (!localStorage.getItem("theme")) {
-            this.setTheme(e.matches ? "dark" : "light", false);
+          if (!this.hasManualTheme) {
+            this.setTheme(e.matches ? "dark" : "light");
           }
         });
     }
   }
 
-  setTheme(theme, save = true) {
+  setTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
-    if (save) {
-      localStorage.setItem("theme", theme);
-    }
   }
 
   toggleTheme() {
     const current =
       document.documentElement.getAttribute("data-theme") || "dark";
     const next = current === "dark" ? "light" : "dark";
-    this.setTheme(next, true);
+    this.hasManualTheme = true;
+    this.setTheme(next);
   }
 
   initComponents() {
@@ -120,13 +115,6 @@ class App {
     this.sensorUI = new SensorUI(
       "sensorPane",
       "calibrationModalBackdrop",
-      (msg, type) => {
-        this.notify(msg, type);
-      },
-    );
-    this.dongleUI = new DongleUI(
-      "donglePane",
-      "pairingModalBackdrop",
       (msg, type) => {
         this.notify(msg, type);
       },
@@ -178,6 +166,7 @@ class App {
     if (this.themeToggleBtn) {
       this.themeToggleBtn.addEventListener("click", () => this.toggleTheme());
     }
+    this.initLinuxHint();
 
     this.navTabs.forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -253,16 +242,42 @@ class App {
     }
   }
 
+  initLinuxHint() {
+    if (!this.linuxHintCopy || !this.linuxHintCode) return;
+    this.linuxHintCopy.addEventListener("click", async () => {
+      const copySvg = this.linuxHintCopy.querySelector("svg");
+      const originalSvg = copySvg ? copySvg.innerHTML : "";
+      try {
+        await navigator.clipboard.writeText(
+          this.linuxHintCode.textContent.trim() + "\n",
+        );
+        if (copySvg) copySvg.innerHTML = '<path d="M20 6 9 17l-5-5" />';
+        this.linuxHintCopy.classList.add("copied");
+        setTimeout(() => {
+          if (copySvg) copySvg.innerHTML = originalSvg;
+          this.linuxHintCopy.classList.remove("copied");
+        }, 1500);
+      } catch (_) {}
+    });
+  }
+
+  setDisconnectError(message) {
+    if (!this.disconnectError) return;
+    if (message) {
+      this.disconnectError.textContent = message;
+      this.disconnectError.style.display = "block";
+    } else {
+      this.disconnectError.textContent = "";
+      this.disconnectError.style.display = "none";
+    }
+  }
+
   async initConnection() {
     if (!transport.isSupported()) {
-      this.notify(
-        "Please open this app in Google Chrome, Microsoft Edge, or a Chromium-based browser with WebHID support.",
-        "error",
-        10000,
-      );
+      this.notify("Please open in a Chromium-based browser", "error", 10000);
       if (this.disconnectMsg) {
         this.disconnectMsg.textContent =
-          "WebHID is not supported in this browser. Please use Chrome, Edge, or Brave.";
+          "Please open in a Chromium-based browser.";
       }
       if (this.retryBtn) this.retryBtn.disabled = true;
       return;
@@ -300,6 +315,7 @@ class App {
   async connectDevice(interactive = false) {
     if (this.isWorking) return;
     this.isWorking = true;
+    this.setDisconnectError(null);
     this.statusDot.className = "status-dot warning";
     this.statusText.textContent = "Connecting...";
     this.showOverlay(
@@ -313,13 +329,28 @@ class App {
     try {
       const ok = await transport.connect(interactive);
       if (ok) {
+        this.setDisconnectError(null);
         await this.handleConnectSuccess();
       } else {
         this.onDisconnected();
       }
     } catch (err) {
-      this.notify(`Connection failed: ${err.message}`, "error");
+      const isLinux =
+        typeof navigator !== "undefined" &&
+        navigator.userAgent.includes("Linux");
+      const isPermissionError = err.message?.includes("Failed to open");
+      const msg =
+        isLinux && isPermissionError
+          ? "Failed to open device. Ensure udev rules are installed."
+          : `Failed to connect: ${err.message}`;
+
       this.onDisconnected();
+      this.setDisconnectError(msg);
+      if (isLinux && isPermissionError) {
+        const hint = document.querySelector(".linux-hint");
+        if (hint) hint.open = true;
+      }
+      this.notify(msg, "error");
     } finally {
       this.isWorking = false;
       this.syncButtonStates();
@@ -353,6 +384,13 @@ class App {
       );
     }
     this.startBatteryPoll();
+    if (!stateManager.current.battery) {
+      setTimeout(async () => {
+        if (!transport.isConnected() || stateManager.current.battery) return;
+        const battery = await MouseApi.readBattery();
+        if (battery) this.applyBattery(battery);
+      }, 1000);
+    }
   }
 
   startBatteryPoll() {
@@ -382,6 +420,7 @@ class App {
   }
 
   onConnected() {
+    this.setDisconnectError(null);
     this.hideOverlay();
     this.statusDot.className = "status-dot";
     this.statusText.textContent = "Connected";
@@ -410,6 +449,8 @@ class App {
 
   onDisconnected() {
     this.stopBatteryPoll();
+    stateManager.current.battery = null;
+    this.setDisconnectError(null);
     this.statusDot.className = "status-dot error";
     this.statusText.textContent = "Disconnected";
     this.deviceBadge.textContent = "-";
@@ -485,7 +526,11 @@ class App {
       this.notify("Reading configuration from mouse flash memory...", "info");
 
     try {
+      const prevBattery = stateManager.current.battery;
       const settings = await MouseApi.readAllSettings();
+      if (!settings.battery && prevBattery) {
+        settings.battery = prevBattery;
+      }
       stateManager.setCommittedState(settings);
       this.mouseSvg.render();
       this.buttonsUI.renderList();
@@ -621,7 +666,12 @@ class App {
       const battery = await MouseApi.readBattery();
       if (battery) this.applyBattery(battery);
     }
-    if (event.configChanged && !this.isReading && !this.isWorking) {
+    if (
+      event.configChanged &&
+      !this.isReading &&
+      !this.isWorking &&
+      !this.reloadPending
+    ) {
       this.handleRead(true);
     }
   }

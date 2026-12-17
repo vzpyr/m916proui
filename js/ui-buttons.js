@@ -309,9 +309,15 @@ export class ButtonMappingUI {
 
       case KEY_CLASSES.KC_MacroKey: {
         const macros = stateManager.current.macros || [];
-        if (macros.length === 0) {
-          html = `<p class="setting-help">No macros created yet. Create one in the Macro Manager tab.</p>`;
+        const populated = macros
+          .map((m, i) => ({ m, i }))
+          .filter(({ m }) => m && Array.isArray(m.steps) && m.steps.length > 0);
+        if (populated.length === 0) {
+          html = `<p class="setting-help">No macros created yet. Configure one in the Macro Manager tab.</p>`;
           break;
+        }
+        if (!populated.some(({ i }) => i === this.param1)) {
+          this.param1 = populated[0].i;
         }
         html = `
           <div class="setting-row">
@@ -320,9 +326,9 @@ export class ButtonMappingUI {
               <span class="setting-help">Select one of your macros (up to ${MACRO_COUNT})</span>
             </div>
             <select id="subMacroIndex">
-              ${macros
-                .map((m, i) => {
-                  const label = m ? `${i + 1}: ${m.name}` : `Macro #${i + 1}`;
+              ${populated
+                .map(({ m, i }) => {
+                  const label = `${i + 1}: ${m.name || `Macro #${i + 1}`}`;
                   return `<option value="${i}" ${this.param1 === i ? "selected" : ""}>${label}</option>`;
                 })
                 .join("")}

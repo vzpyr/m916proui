@@ -192,7 +192,10 @@ export function buildMacroSlot(m, index = 0) {
 }
 
 export async function readMacrosFromFlash(readChunk) {
-  const macros = [];
+  const macros = Array.from({ length: MACRO_COUNT }, () => ({
+    name: "",
+    steps: [],
+  }));
   const header = new Uint8Array(40);
   for (let i = 0; i < MACRO_COUNT; i++) {
     const headerAddr = MACRO_STORAGE_BASE + i * MACRO_SLOT_SIZE;
@@ -260,7 +263,7 @@ export async function readMacrosFromFlash(readChunk) {
       if (c >= 32 && c <= 126) name += String.fromCharCode(c);
     }
     name = name.trim() || `Macro #${i + 1}`;
-    macros.push({ name, steps, slot: i });
+    macros[i] = { name, steps, slot: i };
   }
   return macros;
 }
@@ -271,10 +274,11 @@ export async function commitMacrosToFlash(
   readChunk,
   opts = {},
 ) {
-  const liveCount = Math.min(MACRO_COUNT, macros.length);
   const prev = opts.prevMacros || [];
-  const prevSlots = (opts.prevSlots || []).filter(
-    (s) => Number.isInteger(s) && s >= 0 && s < MACRO_COUNT,
+  const prevSlotSet = new Set(
+    (opts.prevSlots || []).filter(
+      (s) => Number.isInteger(s) && s >= 0 && s < MACRO_COUNT,
+    ),
   );
 
   const writeSlot = async (slotIdx, slot) => {
@@ -284,29 +288,37 @@ export async function commitMacrosToFlash(
     }
   };
 
-  for (let i = 0; i < liveCount; i++) {
+  for (let i = 0; i < MACRO_COUNT; i++) {
     const m = macros[i];
-    if (!m) continue;
-    const slot = buildMacroSlot(m, i);
+    const isPopulated = !!(m && Array.isArray(m.steps) && m.steps.length > 0);
     const prevMacro = prev[i];
-    const unchanged =
-      prevMacro &&
-      prevMacro.slot === i &&
-      bytesEq(slot, buildMacroSlot(prevMacro, i));
-    if (!unchanged) {
-      await writeSlot(i, slot);
-    }
-    m.slot = i;
-  }
+    const wasPopulated =
+      !!(
+        prevMacro &&
+        Array.isArray(prevMacro.steps) &&
+        prevMacro.steps.length > 0
+      ) || prevSlotSet.has(i);
 
-  const liveSet = new Set(Array.from({ length: liveCount }, (_, i) => i));
-  for (const s of new Set(prevSlots.filter((x) => !liveSet.has(x)))) {
-    const base = MACRO_STORAGE_BASE + s * MACRO_SLOT_SIZE;
-    const head = await readChunk(base, 10);
-    if (head && head[0] === 0) continue;
-    const zeroChunk = new Uint8Array(10);
-    for (let off = 0; off < 32; off += 10) {
-      await writeChunk(base + off, zeroChunk);
+    if (isPopulated) {
+      const slot = buildMacroSlot(m, i);
+      const unchanged =
+        prevMacro &&
+        Array.isArray(prevMacro.steps) &&
+        prevMacro.steps.length > 0 &&
+        bytesEq(slot, buildMacroSlot(prevMacro, i));
+      if (!unchanged) {
+        await writeSlot(i, slot);
+      }
+      m.slot = i;
+    } else if (wasPopulated || !prev.length) {
+      const base = MACRO_STORAGE_BASE + i * MACRO_SLOT_SIZE;
+      const head = await readChunk(base, 10);
+      if (head && head[0] !== 0) {
+        const zeroChunk = new Uint8Array(10);
+        for (let off = 0; off < 32; off += 10) {
+          await writeChunk(base + off, zeroChunk);
+        }
+      }
     }
   }
 }

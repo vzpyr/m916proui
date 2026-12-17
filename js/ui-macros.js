@@ -1,6 +1,11 @@
 import { stateManager } from "./state.js";
 import { icon } from "./icons.js";
-import { MACRO_COUNT, MACRO_MAX_STEPS, MACRO_NAME_MAX } from "./protocol.js";
+import {
+  MACRO_COUNT,
+  MACRO_MAX_STEPS,
+  MACRO_NAME_MAX,
+  MOUSE_BUTTON_MASKS,
+} from "./protocol.js";
 
 export const HID_KEY_MAP = {
   KeyA: { name: "A", code: 0x04 },
@@ -118,12 +123,27 @@ export function keyByName(name) {
   return KEY_BY_NAME.get(String(name).toUpperCase()) || null;
 }
 
+export function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function renderMouseClickOptions() {
+  return Object.entries(MOUSE_BUTTON_MASKS)
+    .map(([code, label]) => `<option value="${code}">${label}</option>`)
+    .join("");
+}
+
 export class MacroUI {
   constructor(containerId, notifyFn) {
     this.container = document.getElementById(containerId);
     this.notify = notifyFn || console.log;
-    this.activeMacroIndex = 0;
+    this.activeSlot = 0;
     this.isRecordingKey = false;
+    this._keyListener = null;
 
     this.init();
   }
@@ -136,18 +156,35 @@ export class MacroUI {
     this.render();
   }
 
+  currentMacro() {
+    const m = (stateManager.current.macros || [])[this.activeSlot];
+    return {
+      name: (m && m.name) || "",
+      steps: (m && Array.isArray(m.steps) && m.steps) || [],
+    };
+  }
+
+  stopKeyRecording() {
+    if (this._keyListener) {
+      window.removeEventListener("keydown", this._keyListener, true);
+      this._keyListener = null;
+    }
+    this.isRecordingKey = false;
+  }
+
   render() {
     if (!this.container) return;
 
-    const state = stateManager.current;
-    const macros = state.macros || [];
+    const macros = stateManager.current.macros || [];
+    const populatedCount = macros.filter(
+      (m) => m && Array.isArray(m.steps) && m.steps.length > 0,
+    ).length;
 
-    if (this.activeMacroIndex >= macros.length && macros.length > 0) {
-      this.activeMacroIndex = macros.length - 1;
-    }
-
-    const hasMacros = macros.length > 0;
-    const activeMacro = hasMacros ? macros[this.activeMacroIndex] : null;
+    const activeMacro = this.currentMacro();
+    const steps = activeMacro.steps;
+    const hasContent = steps.length > 0 || activeMacro.name.trim().length > 0;
+    const atStepLimit = steps.length >= MACRO_MAX_STEPS;
+    const atPairLimit = steps.length > MACRO_MAX_STEPS - 2;
 
     this.container.innerHTML = `
       <div class="grid-2col">
@@ -156,102 +193,82 @@ export class MacroUI {
             <div class="card-title-group">
               <span class="card-title">
                 ${icon("terminal", 18)}
-                Hardware Macros (${macros.length} / ${MACRO_COUNT})
+                Macro Slots (${populatedCount} / ${MACRO_COUNT})
               </span>
               <span class="card-desc">On-board flash macro definitions</span>
             </div>
-            <button class="btn sm accent" id="newMacroBtn">${icon("plus", 14)} New Macro</button>
           </div>
           <div class="card-body scroll-list">
-            ${
-              hasMacros
-                ? macros
-                    .map((m, i) => {
-                      const isActive = this.activeMacroIndex === i;
-                      return `
-                <div class="button-item-card clickable ${isActive ? "active" : ""}" data-macro-idx="${i}">
+            ${Array.from({ length: MACRO_COUNT }, (_, i) => {
+              const m = macros[i];
+              const mSteps = (m && Array.isArray(m.steps) && m.steps) || [];
+              const displayName =
+                m && m.name && m.name.trim()
+                  ? m.name.trim()
+                  : `Macro #${i + 1}`;
+              const summary =
+                mSteps.length > 0
+                  ? `${mSteps.length} ${mSteps.length === 1 ? "Step" : "Steps"}`
+                  : "Empty";
+              return `
+                <div class="button-item-card clickable ${this.activeSlot === i ? "active" : ""}" data-macro-slot="${i}">
                   <div class="button-item-left">
                     <span class="button-item-index">${i + 1}</span>
                     <div class="button-item-details">
-                      <span class="button-item-name">${m.name || `Macro #${i + 1}`}</span>
-                      <span class="button-item-binding">${(m.steps || []).length} Steps</span>
+                      <span class="button-item-name">${escapeHtml(displayName)}</span>
+                      <span class="button-item-binding">${summary}</span>
                     </div>
-                  </div>
-                  <div class="flex-gap-xs">
-                    <button class="btn sm ghost edit-macro-btn" data-macro-idx="${i}">Select</button>
-                    <button class="btn sm ghost icon-danger delete-macro-btn" data-macro-idx="${i}" title="Delete Macro">${icon("x", 12, "var(--danger)")}</button>
                   </div>
                 </div>
               `;
-                    })
-                    .join("")
-                : `
-              <div class="empty-state">
-                <p>No macros created yet.</p>
-                <button class="btn sm accent" id="createFirstMacroBtn">${icon("plus", 14)} Create First Macro</button>
-              </div>
-            `
-            }
+            }).join("")}
           </div>
         </div>
 
         <div class="card">
           <div class="card-header">
             <div class="card-title-group">
-              <span class="card-title">
-                ${icon("play", 18)}
-                ${activeMacro ? activeMacro.name : "Macro Sequence Editor"}
+              <span class="card-title" id="macroEditorTitle">
+                ${icon("penLine", 18)}
+                Macro #${this.activeSlot + 1} Editor
               </span>
-              <span class="card-desc">${activeMacro ? "Configure keystrokes, mouse buttons and delay steps" : "Select or create a macro to edit"}</span>
+              <span class="card-desc">Up to ${MACRO_MAX_STEPS} steps (keystrokes, mouse clicks, and delays)</span>
             </div>
-            ${
-              activeMacro
-                ? `
-              <button class="btn sm danger" id="deleteActiveMacroBtn">Delete Macro</button>
-            `
-                : ""
-            }
+            <button class="btn sm danger" id="clearMacroBtn" ${!hasContent ? "disabled" : ""}>Clear</button>
           </div>
           <div class="card-body">
-            ${
-              activeMacro
-                ? `
-              <div class="setting-row">
-                <div class="setting-info">
-                  <span class="setting-label">Macro Name</span>
-                  <span class="setting-help">Name stored in on-board MCU flash</span>
-                </div>
-                <input type="text" id="macroNameInput" value="${activeMacro.name || ""}" class="name-input" maxlength="${MACRO_NAME_MAX}">
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-label">Macro Name</span>
+                <span class="setting-help">Name stored in on-board MCU flash</span>
               </div>
+              <input type="text" id="macroNameInput" value="${escapeHtml(activeMacro.name)}" placeholder="Macro #${this.activeSlot + 1}" class="name-input" maxlength="${MACRO_NAME_MAX}">
+            </div>
 
-              <div class="flex-between mt-md">
-                <span class="setting-label">Sequence Steps (${(activeMacro.steps || []).length} / ${MACRO_MAX_STEPS})</span>
-                <div class="flex-gap-xs">
-                  <button class="btn sm ${this.isRecordingKey ? "danger" : "accent"}" id="recordKeyBtn">
-                    ${this.isRecordingKey ? "Press Key..." : `${icon("plus", 14)} Add Key`}
-                  </button>
-                  <select id="clickButtonSelect" title="Mouse button to add" class="select-sm">
-                    <option value="1">Left Click</option>
-                    <option value="2">Right Click</option>
-                    <option value="4">Middle Click</option>
-                    <option value="8">Side Backward</option>
-                    <option value="16">Side Forward</option>
-                  </select>
-                  <button class="btn sm" id="addClickStepBtn">${icon("plus", 14)} Click</button>
-                  <button class="btn sm" id="addDelayStepBtn">${icon("plus", 14)} Delay</button>
-                </div>
+            <div class="flex-between mt-md">
+              <span class="setting-label">Sequence Steps (${steps.length} / ${MACRO_MAX_STEPS})</span>
+              <div class="flex-gap-xs">
+                <button class="btn sm ${this.isRecordingKey ? "danger" : "accent"}" id="recordKeyBtn" ${!this.isRecordingKey && atPairLimit ? "disabled" : ""}>
+                  ${this.isRecordingKey ? "Press Key..." : `${icon("plus", 14)} Add Key`}
+                </button>
+                <select id="clickButtonSelect" title="Mouse button to add" class="select-sm">
+                  ${renderMouseClickOptions()}
+                </select>
+                <button class="btn sm" id="addClickStepBtn" ${atPairLimit ? "disabled" : ""}>${icon("plus", 14)} Click</button>
+                <button class="btn sm" id="addDelayStepBtn" ${atStepLimit ? "disabled" : ""}>${icon("plus", 14)} Delay</button>
               </div>
+            </div>
 
-              <div id="macroStepsContainer" class="step-list">
-                ${
-                  (activeMacro.steps || []).length > 0
-                    ? (activeMacro.steps || [])
-                        .map(
-                          (step, idx) => `
+            <div id="macroStepsContainer" class="step-list">
+              ${
+                steps.length > 0
+                  ? steps
+                      .map(
+                        (step, idx) => `
                   <div class="dpi-stage-row macro-step-row">
                     <span class="step-idx">${idx + 1}</span>
-                    <span class="badge font-mono">${step.type}</span>
-                    <span class="step-value">${step.value}</span>
+                    <span class="badge font-mono">${escapeHtml(step.type)}</span>
+                    <span class="step-value">${escapeHtml(step.value)}</span>
                     <div class="num-input-wrap compact">
                       <input type="number" class="step-delay-input" data-step="${idx}" min="1" max="60000" value="${step.delay || 20}">
                       <span class="unit">ms</span>
@@ -259,22 +276,18 @@ export class MacroUI {
                     <button class="btn sm ghost icon-danger delete-step-btn" data-step="${idx}" title="Remove Step">${icon("x", 12, "var(--danger)")}</button>
                   </div>
                 `,
-                        )
-                        .join("")
-                    : `
+                      )
+                      .join("")
+                  : `
                   <p class="empty-hint">
                     Sequence is empty. Click "+ Add Key", "+ Click", or "+ Delay" above.
                   </p>
                 `
-                }
-              </div>
-            `
-                : `
-              <div class="empty-state empty-state--lg">
-                <p>Create or select a macro from the left panel to edit sequence steps.</p>
-              </div>
-            `
-            }
+              }
+            </div>
+            <p class="setting-help mt-md">
+              Bind a macro via the Buttons tab using the Macro Trigger action.
+            </p>
           </div>
         </div>
       </div>
@@ -283,35 +296,30 @@ export class MacroUI {
     this.attachEvents();
   }
 
-  attachEvents() {
-    const newBtn = this.container.querySelector("#newMacroBtn");
-    const firstBtn = this.container.querySelector("#createFirstMacroBtn");
-    if (newBtn) newBtn.addEventListener("click", () => this.createMacro());
-    if (firstBtn) firstBtn.addEventListener("click", () => this.createMacro());
+  ensureMacroSlot(draft, slotIndex) {
+    if (!draft.macros) draft.macros = [];
+    for (let i = 0; i <= slotIndex; i++) {
+      if (!draft.macros[i]) draft.macros[i] = { name: "", steps: [] };
+    }
+    if (!Array.isArray(draft.macros[slotIndex].steps)) {
+      draft.macros[slotIndex].steps = [];
+    }
+    return draft.macros[slotIndex];
+  }
 
-    this.container.querySelectorAll("[data-macro-idx]").forEach((card) => {
-      card.addEventListener("click", (e) => {
-        if (e.target.closest(".delete-macro-btn")) return;
-        const idx = parseInt(card.getAttribute("data-macro-idx"), 10);
-        this.activeMacroIndex = idx;
+  attachEvents() {
+    this.container.querySelectorAll("[data-macro-slot]").forEach((card) => {
+      card.addEventListener("click", () => {
+        this.activeSlot = parseInt(card.getAttribute("data-macro-slot"), 10);
+        this.stopKeyRecording();
         this.render();
       });
     });
 
-    this.container.querySelectorAll(".delete-macro-btn").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const idx = parseInt(btn.getAttribute("data-macro-idx"), 10);
-        this.deleteMacro(idx);
-      });
-    });
-
-    const deleteActiveBtn = this.container.querySelector(
-      "#deleteActiveMacroBtn",
-    );
-    if (deleteActiveBtn) {
-      deleteActiveBtn.addEventListener("click", () =>
-        this.deleteMacro(this.activeMacroIndex),
+    const clearBtn = this.container.querySelector("#clearMacroBtn");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () =>
+        this.clearMacro(this.activeSlot),
       );
     }
 
@@ -321,21 +329,23 @@ export class MacroUI {
         const val = nameInput.value.slice(0, MACRO_NAME_MAX);
         stateManager.updateState(
           (draft) => {
-            if (draft.macros[this.activeMacroIndex]) {
-              draft.macros[this.activeMacroIndex].name = val;
-            }
+            const slot = this.ensureMacroSlot(draft, this.activeSlot);
+            slot.name = val;
           },
           { source: "input" },
         );
 
         const cardName = this.container.querySelector(
-          `.button-item-card[data-macro-idx="${this.activeMacroIndex}"] .button-item-name`,
+          `.button-item-card[data-macro-slot="${this.activeSlot}"] .button-item-name`,
         );
-        if (cardName)
-          cardName.textContent = val || `Macro #${this.activeMacroIndex + 1}`;
-        const title = this.container.querySelector(".card-header .card-title");
-        if (title)
-          title.innerHTML = `${icon("play", 18)} ${val || "Macro Sequence Editor"}`;
+        if (cardName) {
+          cardName.textContent = val.trim() || `Macro #${this.activeSlot + 1}`;
+        }
+        const clearEl = this.container.querySelector("#clearMacroBtn");
+        if (clearEl) {
+          clearEl.disabled =
+            this.currentMacro().steps.length === 0 && val.trim().length === 0;
+        }
       });
     }
 
@@ -349,19 +359,12 @@ export class MacroUI {
     if (addClick) {
       addClick.addEventListener("click", () => {
         const hid = clickButton ? parseInt(clickButton.value, 10) : 1;
-        const label =
-          {
-            1: "Left Click",
-            2: "Right Click",
-            4: "Middle Click",
-            8: "Side Backward",
-            16: "Side Forward",
-          }[hid] || "Click";
+        const label = MOUSE_BUTTON_MASKS[hid] || "Click";
         stateManager.updateState((draft) => {
-          if (!draft.macros[this.activeMacroIndex]) return;
-          const steps = draft.macros[this.activeMacroIndex].steps;
-          if (steps.length < MACRO_MAX_STEPS - 1) {
-            steps.push(
+          const slot = this.ensureMacroSlot(draft, this.activeSlot);
+          if (slot.steps.length <= MACRO_MAX_STEPS - 2) {
+            if (!slot.name) slot.name = `Macro ${this.activeSlot + 1}`;
+            slot.steps.push(
               {
                 type: "mouse",
                 keyState: 1,
@@ -386,10 +389,10 @@ export class MacroUI {
     if (addDelay) {
       addDelay.addEventListener("click", () => {
         stateManager.updateState((draft) => {
-          if (!draft.macros[this.activeMacroIndex]) return;
-          const steps = draft.macros[this.activeMacroIndex].steps;
-          if (steps.length < MACRO_MAX_STEPS) {
-            steps.push({
+          const slot = this.ensureMacroSlot(draft, this.activeSlot);
+          if (slot.steps.length < MACRO_MAX_STEPS) {
+            if (!slot.name) slot.name = `Macro ${this.activeSlot + 1}`;
+            slot.steps.push({
               type: "delay",
               keyState: 0,
               value: "Delay 50 ms",
@@ -411,12 +414,9 @@ export class MacroUI {
         input.value = delayVal;
         stateManager.updateState(
           (draft) => {
-            if (
-              draft.macros[this.activeMacroIndex] &&
-              draft.macros[this.activeMacroIndex].steps[stepIdx]
-            ) {
-              draft.macros[this.activeMacroIndex].steps[stepIdx].delay =
-                delayVal;
+            const slot = draft.macros && draft.macros[this.activeSlot];
+            if (slot && slot.steps[stepIdx]) {
+              slot.steps[stepIdx].delay = delayVal;
             }
           },
           { source: "input" },
@@ -429,78 +429,28 @@ export class MacroUI {
         e.stopPropagation();
         const stepIdx = parseInt(btn.getAttribute("data-step"), 10);
         stateManager.updateState((draft) => {
-          if (
-            draft.macros[this.activeMacroIndex] &&
-            draft.macros[this.activeMacroIndex].steps
-          ) {
-            draft.macros[this.activeMacroIndex].steps.splice(stepIdx, 1);
+          const slot = draft.macros && draft.macros[this.activeSlot];
+          if (slot && slot.steps) {
+            slot.steps.splice(stepIdx, 1);
           }
         });
       });
     });
   }
 
-  createMacro() {
-    const macros = stateManager.current.macros || [];
-    if (macros.length >= MACRO_COUNT) {
-      this.notify(
-        `Maximum limit of ${MACRO_COUNT} hardware macros reached`,
-        "warning",
-      );
-      return;
-    }
-
-    const nextIndex = macros.length;
-    const newMacro = {
-      name: `Macro ${nextIndex + 1}`,
-      steps: [
-        {
-          type: "key",
-          keyState: 1,
-          value: "Key A Down",
-          hidCode: 0x04,
-          delay: 20,
-        },
-        {
-          type: "key",
-          keyState: 0,
-          value: "Key A Up",
-          hidCode: 0x04,
-          delay: 30,
-        },
-      ],
-    };
-
+  clearMacro(index) {
+    this.stopKeyRecording();
     stateManager.updateState((draft) => {
-      if (!draft.macros) draft.macros = [];
-      draft.macros.push(newMacro);
+      const slot = this.ensureMacroSlot(draft, index);
+      slot.name = "";
+      slot.steps = [];
     });
-
-    this.activeMacroIndex = nextIndex;
-    this.render();
-    this.notify(`Created ${newMacro.name}`, "info");
-  }
-
-  deleteMacro(index) {
-    stateManager.updateState((draft) => {
-      if (draft.macros && draft.macros[index]) {
-        draft.macros.splice(index, 1);
-      }
-    });
-
-    if (this.activeMacroIndex >= stateManager.current.macros.length) {
-      this.activeMacroIndex = Math.max(
-        0,
-        stateManager.current.macros.length - 1,
-      );
-    }
-
-    this.render();
-    this.notify("Macro deleted", "info");
   }
 
   startKeyRecording() {
     if (this.isRecordingKey) return;
+    if (this.currentMacro().steps.length > MACRO_MAX_STEPS - 2) return;
+
     this.isRecordingKey = true;
     this.render();
 
@@ -511,11 +461,12 @@ export class MacroUI {
       const keyInfo = HID_KEY_MAP[e.code] ||
         keyByName(e.key) || { name: e.key.toUpperCase(), code: 0x04 };
 
+      this.stopKeyRecording();
       stateManager.updateState((draft) => {
-        if (!draft.macros[this.activeMacroIndex]) return;
-        const steps = draft.macros[this.activeMacroIndex].steps;
-        if (steps.length < MACRO_MAX_STEPS - 1) {
-          steps.push(
+        const slot = this.ensureMacroSlot(draft, this.activeSlot);
+        if (slot.steps.length <= MACRO_MAX_STEPS - 2) {
+          if (!slot.name) slot.name = `Macro ${this.activeSlot + 1}`;
+          slot.steps.push(
             {
               type: "key",
               keyState: 1,
@@ -533,13 +484,10 @@ export class MacroUI {
           );
         }
       });
-
-      window.removeEventListener("keydown", keyListener, true);
-      this.isRecordingKey = false;
-      this.render();
       this.notify(`Added key: ${keyInfo.name}`, "success");
     };
 
+    this._keyListener = keyListener;
     window.addEventListener("keydown", keyListener, {
       capture: true,
       once: true,

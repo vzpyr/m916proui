@@ -103,7 +103,6 @@ export class DpiUI {
               <span class="card-desc">Click any stage to live-activate on sensor (50 to 26,000 DPI)</span>
             </div>
             <div class="flex-gap-xs">
-              <button class="btn sm" id="removeDpiStageBtn" ${state.maxDPI <= 1 ? "disabled" : ""}>${icon("minus", 14)} Remove</button>
               <button class="btn sm" id="addDpiStageBtn" ${state.maxDPI >= 8 ? "disabled" : ""}>${icon("plus", 14)} Add</button>
             </div>
           </div>
@@ -113,6 +112,7 @@ export class DpiUI {
               const color = state.dpiColors[i] || { r: 255, g: 0, b: 0 };
               const hex = rgbToHex(color.r, color.g, color.b);
               const isActive = state.currentDPIIndex === i;
+              const canRemove = !isActive && state.maxDPI > 1;
 
               return `
                 <div class="dpi-stage-row clickable ${isActive ? "active" : ""}" data-stage="${i}">
@@ -128,6 +128,11 @@ export class DpiUI {
                   <button class="btn sm ghost set-active-dpi-btn ${isActive ? "active" : ""}" data-stage="${i}" title="${isActive ? "Active Live Stage" : "Switch Live Stage"}">
                     ${isActive ? icon("circle", 14, "currentColor", "", "currentColor") : icon("circle", 14)}
                   </button>
+                  ${
+                    canRemove
+                      ? `<button class="btn sm ghost icon-danger remove-dpi-stage-btn" data-stage="${i}" title="Remove Stage">${icon("x", 12, "var(--danger)")}</button>`
+                      : `<span aria-hidden="true"></span>`
+                  }
                 </div>
               `;
             }).join("")}
@@ -192,26 +197,23 @@ export class DpiUI {
     }
 
     const addStageBtn = this.container.querySelector("#addDpiStageBtn");
-    const removeStageBtn = this.container.querySelector("#removeDpiStageBtn");
     if (addStageBtn) {
       addStageBtn.addEventListener("click", () => {
         const curMax = stateManager.current.maxDPI;
         if (curMax < 8) {
-          stateManager.updateState({ maxDPI: curMax + 1 });
-        }
-      });
-    }
-    if (removeStageBtn) {
-      removeStageBtn.addEventListener("click", () => {
-        const curMax = stateManager.current.maxDPI;
-        if (curMax > 1) {
-          const newIndex = Math.min(
-            stateManager.current.currentDPIIndex,
-            curMax - 2,
-          );
-          stateManager.updateState({
-            maxDPI: curMax - 1,
-            currentDPIIndex: newIndex,
+          stateManager.updateState((draft) => {
+            if (!draft.dpiStages) draft.dpiStages = [];
+            if (!draft.dpiColors) draft.dpiColors = [];
+            if (draft.dpiStages[curMax] === undefined) {
+              draft.dpiStages[curMax] = Math.min(
+                MAX_DPI,
+                (draft.dpiStages[curMax - 1] || 800) + 400,
+              );
+            }
+            if (!draft.dpiColors[curMax]) {
+              draft.dpiColors[curMax] = { r: 255, g: 255, b: 255 };
+            }
+            draft.maxDPI = curMax + 1;
           });
         }
       });
@@ -219,7 +221,11 @@ export class DpiUI {
 
     this.container.querySelectorAll(".dpi-stage-row").forEach((row) => {
       row.addEventListener("click", (e) => {
-        if (e.target.closest(".dpi-color-btn") || e.target.closest("input"))
+        if (
+          e.target.closest(".dpi-color-btn") ||
+          e.target.closest("input") ||
+          e.target.closest("button")
+        )
           return;
         const stage = parseInt(row.getAttribute("data-stage"), 10);
         this.selectActiveStage(stage);
@@ -231,6 +237,14 @@ export class DpiUI {
         e.stopPropagation();
         const stage = parseInt(btn.getAttribute("data-stage"), 10);
         this.selectActiveStage(stage);
+      });
+    });
+
+    this.container.querySelectorAll(".remove-dpi-stage-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const stage = parseInt(btn.getAttribute("data-stage"), 10);
+        this.removeStage(stage);
       });
     });
 
@@ -310,6 +324,38 @@ export class DpiUI {
           }
         });
       });
+  }
+
+  removeStage(stageIndex) {
+    stateManager.updateState((draft) => {
+      const curMax = draft.maxDPI || 1;
+      if (
+        curMax <= 1 ||
+        stageIndex < 0 ||
+        stageIndex >= curMax ||
+        stageIndex === draft.currentDPIIndex
+      ) {
+        return;
+      }
+
+      if (!draft.dpiStages) draft.dpiStages = [];
+      if (!draft.dpiColors) draft.dpiColors = [];
+      while (draft.dpiStages.length < 8) draft.dpiStages.push(800);
+      while (draft.dpiColors.length < 8) {
+        draft.dpiColors.push({ r: 255, g: 255, b: 255 });
+      }
+
+      const [removedDpi] = draft.dpiStages.splice(stageIndex, 1);
+      draft.dpiStages.push(removedDpi);
+
+      const [removedColor] = draft.dpiColors.splice(stageIndex, 1);
+      draft.dpiColors.push(removedColor);
+
+      draft.maxDPI = curMax - 1;
+      if (stageIndex < draft.currentDPIIndex) {
+        draft.currentDPIIndex = draft.currentDPIIndex - 1;
+      }
+    });
   }
 
   async selectActiveStage(stageIndex) {
